@@ -19,6 +19,7 @@ class ResumeImprovementPromptGenerator:
         sections: list[str] = []
 
         sections.extend(self._task_section(result))
+        sections.extend(self._improvement_plan_section(result))
         sections.extend(self._candidate_section(result))
         sections.extend(self._quality_section(result))
         sections.extend(self._ats_section(result))
@@ -31,6 +32,134 @@ class ResumeImprovementPromptGenerator:
         sections.extend(self._output_section(result))
 
         return "\n".join(sections).strip() + "\n"
+
+    def _improvement_plan_section(
+        self,
+        result: AnalysisResult,
+    ) -> list[str]:
+        """Prioritized, concrete actions derived deterministically."""
+        actions = self._build_plan(result)
+
+        lines = [
+            "PRIORITY IMPROVEMENT PLAN",
+            (
+                "The numbered actions below are the primary directive for "
+                "this task. Execute them in order. Every action must result "
+                "in a concrete resume change (exact bullet rewrites, new "
+                "content, or deletions), not general advice."
+            ),
+            "",
+        ]
+
+        if not actions:
+            lines.append(
+                "No specific improvement actions were derived. Apply the "
+                "quality, ATS, and language findings below."
+            )
+        else:
+            for index, action in enumerate(actions, start=1):
+                lines.append(f"{index}. {action}")
+
+        lines.append("")
+        return lines
+
+    def _build_plan(self, result: AnalysisResult) -> list[str]:
+        actions: list[str] = []
+        analysis = result.skill_analysis
+        job = result.job_profile
+
+        # 1. Missing required skills are the highest-impact items.
+        missing_required: list[str] = []
+        for gap in analysis.gaps:
+            if (
+                gap.requirement_type == "required"
+                and gap.match_status != "matched"
+            ):
+                target = gap.target_skill_name.strip()
+                if target and target not in missing_required:
+                    missing_required.append(target)
+
+        for skill in missing_required[:5]:
+            if len(skill) > 60:
+                # A full requirement sentence, not a skill name.
+                actions.append(
+                    f"Demonstrate this requirement with concrete resume "
+                    f"evidence: '{skill}'. If the candidate has related "
+                    "practice, surface it in the most relevant project or "
+                    "experience bullet with a measurable outcome."
+                )
+                continue
+            actions.append(
+                f"Close the REQUIRED skill gap '{skill}'. If the candidate "
+                "has used it anywhere, surface it explicitly in the most "
+                "relevant project or experience bullet with a measurable "
+                "outcome. If genuinely unproven, state that honestly and "
+                "name the fastest credible way to gain hands-on exposure."
+            )
+
+        # 2. Curated certifications/courses from the learning catalog.
+        for recommendation in result.recommendations:
+            if recommendation.type not in ("certification", "learning"):
+                continue
+            for resource in recommendation.resources[:1]:
+                actions.append(
+                    f"Pursue this {resource.kind} to close the "
+                    f"'{recommendation.target_skill or 'related'}' gap: "
+                    f"{resource.title} ({resource.provider}, "
+                    f"{resource.level} level). URL: {resource.url}. "
+                    "Once in progress, add it to the resume under "
+                    "Certifications with an expected completion date."
+                )
+
+        # 3. Partial matches: upgrade weak mentions to achievement bullets.
+        for skill in analysis.partial_matches[:3]:
+            actions.append(
+                f"Strengthen the partial match '{skill}': upgrade the "
+                "current passing reference into a full achievement bullet "
+                "(what was built, at what scale, with what result)."
+            )
+
+        # 4. High-severity quality and ATS findings.
+        for finding in (result.resume_quality.findings if result.resume_quality else []) + (
+            result.ats_intelligence.findings if result.ats_intelligence else []
+        ):
+            severity = (finding.severity or "").lower()
+            if severity in ("high", "critical") and finding.recommendation:
+                actions.append(
+                    f"Fix [{severity}] {finding.title}: {finding.recommendation}"
+                )
+
+        # 5. Summary targeting.
+        summary = result.resume_profile.candidate_summary
+        if job is not None and job.job_title:
+            company = f" at {job.company}" if job.company else ""
+            matched = ", ".join(analysis.matched_skills[:5]) or "the candidate's strongest skills"
+            actions.append(
+                f"Rewrite the professional summary to target the role "
+                f"'{job.job_title}'{company}: lead with the strongest "
+                f"matched skills ({matched}) and state the value "
+                "proposition in 2-3 lines."
+            )
+        elif not summary:
+            actions.append(
+                "Add a professional summary: 2-3 lines naming the "
+                "candidate's strongest domain, top skills, and the roles "
+                "being targeted."
+            )
+
+        # 6. Concrete language fixes.
+        for issue in (
+            result.language_quality.issues[:3]
+            if result.language_quality
+            else []
+        ):
+            if issue.original_text and issue.suggested_text:
+                actions.append(
+                    f"Apply language fix '{issue.title}': replace "
+                    f"'{issue.original_text}' with '{issue.suggested_text}'."
+                )
+
+        return actions[:10]
 
     def _task_section(self, result: AnalysisResult) -> list[str]:
         if result.job_profile is not None:

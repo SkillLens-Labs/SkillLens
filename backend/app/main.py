@@ -84,6 +84,14 @@ async def application_error_handler(
     )
 
 
+@app.on_event("startup")
+def _warm_semantic_model() -> None:
+    """Load the embedding model once at startup, not on first request."""
+    from backend.app.analysis.skill_matcher import SkillMatcher
+
+    SkillMatcher()._get_encoder(SkillMatcher().semantic_model.model_name)
+
+
 app.include_router(
     health_router,
     prefix=settings.api_v1_prefix,

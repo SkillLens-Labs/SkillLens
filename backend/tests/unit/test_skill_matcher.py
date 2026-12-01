@@ -240,6 +240,14 @@ def test_taxonomy_does_not_match_unmapped_skills() -> None:
     assert result.skill_matches == []
 
 
+@pytest.fixture(autouse=True)
+def _clear_vector_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Embedding-cache state must not leak between tests."""
+    import backend.app.analysis.skill_matcher as skill_matcher_module
+
+    monkeypatch.setattr(skill_matcher_module, "_VECTOR_CACHE", {})
+
+
 def test_semantic_matching_uses_cached_encoder(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
 

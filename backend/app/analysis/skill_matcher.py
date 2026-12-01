@@ -5,9 +5,8 @@ from enum import StrEnum
 from functools import lru_cache
 import hashlib
 import math
-from typing import Sequence
+from typing import TYPE_CHECKING, Sequence
 
-from sentence_transformers import SentenceTransformer
 
 from backend.app.analysis.esco_mapper import ESCOMapResult, ESCOMapStatus
 from backend.app.domain.confidence import Confidence, ConfidenceLevel
@@ -18,6 +17,13 @@ from backend.app.domain.matching import (
     SkillMatch,
 )
 from backend.app.domain.skill import Skill
+
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
+
+
+# Process-wide cache: (model name, normalized skill name) -> embedding.
+_VECTOR_CACHE: dict[tuple[str, str], tuple[float, ...]] = {}
 
 
 class MatchingStrategy(StrEnum):
@@ -105,6 +111,12 @@ class SkillMatcher:
 
         resume = tuple(resume_skills)
         job = tuple(job_skills)
+
+        if self.strategy in (
+            MatchingStrategy.SEMANTIC,
+            MatchingStrategy.HYBRID,
+        ):
+            self._encode_names(resume, job)
 
         if not resume or not job:
             return MatchingResult(
@@ -322,34 +334,81 @@ class SkillMatcher:
 
     @staticmethod
     @lru_cache(maxsize=1)
-    def _get_encoder(model_name: str) -> SentenceTransformer:
+    def _get_encoder(model_name: str) -> "SentenceTransformer":
         """Load the semantic model once per process/model name."""
+        from sentence_transformers import SentenceTransformer
         return SentenceTransformer(model_name)
+
+    def _encode_names(
+        self,
+        resume: Sequence[Skill],
+        job: Sequence[Skill],
+    ) -> None:
+        """Batch-encode unique skill names and cache their embeddings."""
+        model_name = self.semantic_model.model_name
+
+        names = list(dict.fromkeys(
+            skill.canonical_name.strip().lower()
+            for skill in (*resume, *job)
+            if skill.canonical_name.strip()
+        ))
+
+        missing = [
+            name for name in names
+            if (model_name, name) not in _VECTOR_CACHE
+        ]
+
+        if not missing:
+            return
+
+        encoder = self._get_encoder(model_name)
+        vectors = encoder.encode(
+            missing,
+            normalize_embeddings=True,
+        )
+
+        for name, vector in zip(missing, vectors, strict=True):
+            _VECTOR_CACHE[(model_name, name)] = tuple(
+                float(value) for value in vector
+            )
 
     def _cosine_similarity(
         self,
         resume_name: str,
         job_name: str,
     ) -> float:
-        encoder = self._get_encoder(self.semantic_model.model_name)
-        embeddings = encoder.encode(
-            [resume_name, job_name],
-            normalize_embeddings=True,
-        )
+        """Calculate cosine similarity using cached normalized vectors."""
+        model_name = self.semantic_model.model_name
 
-        similarity = float(
-            sum(
-                left * right
-                for left, right in zip(
-                    embeddings[0],
-                    embeddings[1],
-                    strict=True,
-                )
+        names = list(dict.fromkeys([
+            resume_name.strip().lower(),
+            job_name.strip().lower(),
+        ]))
+
+        missing = [
+            name for name in names
+            if (model_name, name) not in _VECTOR_CACHE
+        ]
+
+        if missing:
+            encoder = self._get_encoder(model_name)
+            vectors = encoder.encode(
+                missing,
+                normalize_embeddings=True,
             )
+            for name, vector in zip(missing, vectors, strict=True):
+                _VECTOR_CACHE[(model_name, name)] = tuple(
+                    float(value) for value in vector
+                )
+
+        left = _VECTOR_CACHE[(model_name, names[0])]
+        right = _VECTOR_CACHE[(model_name, names[1])]
+
+        similarity = sum(
+            a * b for a, b in zip(left, right, strict=True)
         )
 
-        # Protect the domain contract against tiny floating-point drift.
-        return max(0.0, min(1.0, similarity))
+        return max(0.0, min(1.0, float(similarity)))
 
     @staticmethod
     def _align_esco_results(

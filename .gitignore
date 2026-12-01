@@ -46,3 +46,7 @@ frontend/dist/
 # OS/editor temporary files
 *.swp
 *.swo
+
+# Local analysis persistence
+skilllens.db
+skilllens.db-*

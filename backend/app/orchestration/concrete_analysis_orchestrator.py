@@ -43,6 +43,7 @@ from backend.app.domain.analysis import (
     AnalysisStatus,
 )
 from backend.app.infrastructure.llm import OllamaClient
+from backend.app.infrastructure.analysis_store import AnalysisStore
 from backend.app.infrastructure.parsers.document_processor import DocumentProcessor
 from backend.app.schemas.requests import (
     JobDescriptionDocumentInput,
@@ -84,6 +85,7 @@ class ConcreteAnalysisOrchestrator(AnalysisOrchestrator):
         xai_analyzer: XAIAnalyzer | None = None,
         recommendation_intelligence: RecommendationIntelligence | None = None,
         recommendation_llm_enhancer: RecommendationLLMEnhancer | None = None,
+        analysis_store: AnalysisStore | None = None,
     ) -> None:
         self._document_processor = document_processor or DocumentProcessor()
         self._structure_interpreter = (
@@ -139,7 +141,17 @@ class ConcreteAnalysisOrchestrator(AnalysisOrchestrator):
             else:
                 self._recommendation_llm_enhancer = None
 
-        self._analyses: dict[str, AnalysisResult] = {}
+        # Completed analyses persist to SQLite (survives restarts);
+        # inject AnalysisStore(db_path=None) for a pure in-memory store.
+        self._analyses: AnalysisStore = (
+            analysis_store
+            if analysis_store is not None
+            else AnalysisStore(
+                db_path=getattr(
+                    get_settings(), "analysis_db_path", "skilllens.db"
+                )
+            )
+        )
 
     def _enhance_recommendations(
         self,
@@ -295,7 +307,11 @@ class ConcreteAnalysisOrchestrator(AnalysisOrchestrator):
                 )
             }
         )
-        self._analyses[analysis_id] = result
+        self._analyses.set(
+            analysis_id,
+            result,
+            browser_id=getattr(request, "browser_id", None),
+        )
         return result
 
     def analyze_resume_jd(
@@ -524,19 +540,32 @@ class ConcreteAnalysisOrchestrator(AnalysisOrchestrator):
                 )
             }
         )
-        self._analyses[analysis_id] = result
+        self._analyses.set(
+            analysis_id,
+            result,
+            browser_id=getattr(request, "browser_id", None),
+        )
         return result
 
     def get_analysis(
         self,
         analysis_id: str,
+        browser_id: str | None = None,
     ) -> AnalysisResult | None:
-        """Retrieve an in-memory analysis result."""
-        return self._analyses.get(analysis_id)
+        """Retrieve an analysis result, enforcing browser ownership."""
+        return self._analyses.get(analysis_id, browser_id=browser_id)
 
     def delete_analysis(
         self,
         analysis_id: str,
+        browser_id: str | None = None,
     ) -> bool:
-        """Delete an in-memory analysis result."""
-        return self._analyses.pop(analysis_id, None) is not None
+        """Delete an analysis result, enforcing browser ownership."""
+        return (
+            self._analyses.pop(
+                analysis_id,
+                browser_id=browser_id,
+                default=None,
+            )
+            is not None
+        )

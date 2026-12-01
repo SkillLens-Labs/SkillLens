@@ -3,6 +3,7 @@ import json
 
 from docx import Document
 from fastapi import APIRouter, File, Form, UploadFile, status
+from fastapi.responses import JSONResponse
 
 from backend.app.core.exceptions import ApplicationError
 from backend.app.orchestration.analysis_orchestrator import AnalysisOrchestrator
@@ -264,6 +265,7 @@ async def analyze_resume(
     resume_text: str | None = Form(default=None),
     options: str | None = Form(default=None),
     client_metadata: str | None = Form(default=None),
+    browser_id: str | None = Form(default=None),
 ) -> AnalysisResponse:
     """Run synchronous resume-only analysis."""
     filename, content, content_type = await _read_document_input(
@@ -276,6 +278,8 @@ async def analyze_resume(
         options=options,
         client_metadata=client_metadata,
     )
+
+    request.browser_id = browser_id
 
     result = _orchestrator.analyze_resume(
         ResumeDocumentInput(
@@ -301,6 +305,7 @@ async def analyze_resume_jd(
     job_description_text: str | None = Form(default=None),
     options: str | None = Form(default=None),
     client_metadata: str | None = Form(default=None),
+    browser_id: str | None = Form(default=None),
 ) -> AnalysisResponse:
     """Run synchronous resume + job-description analysis."""
     resume_filename, resume_content, resume_content_type = (
@@ -339,6 +344,7 @@ async def analyze_resume_jd(
         ResumeJDAnalysisRequest(
             options=parsed_request.options,
             client_metadata=parsed_request.client_metadata,
+            browser_id=browser_id,
         ),
     )
 
@@ -346,13 +352,26 @@ async def analyze_resume_jd(
 
 
 @router.get(
+    "/history",
+    status_code=status.HTTP_200_OK,
+)
+async def list_analyses(browser_id: str) -> JSONResponse:
+    """List analysis summaries belonging to one browser, newest first."""
+    items = _orchestrator._analyses.list_for(browser_id)
+    return JSONResponse(content={"data": items})
+
+
+@router.get(
     "/{analysis_id}",
     response_model=AnalysisResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_analysis(analysis_id: str) -> AnalysisResponse:
-    """Retrieve a completed analysis result."""
-    result = _orchestrator.get_analysis(analysis_id)
+async def get_analysis(
+    analysis_id: str,
+    browser_id: str | None = None,
+) -> AnalysisResponse:
+    """Retrieve a completed analysis result (ownership enforced)."""
+    result = _orchestrator.get_analysis(analysis_id, browser_id)
 
     if result is None:
         raise ApplicationError(
@@ -369,9 +388,12 @@ async def get_analysis(analysis_id: str) -> AnalysisResponse:
     response_model=DeleteAnalysisResponse,
     status_code=status.HTTP_200_OK,
 )
-async def delete_analysis(analysis_id: str) -> DeleteAnalysisResponse:
-    """Delete an existing analysis result."""
-    deleted = _orchestrator.delete_analysis(analysis_id)
+async def delete_analysis(
+    analysis_id: str,
+    browser_id: str | None = None,
+) -> DeleteAnalysisResponse:
+    """Delete an existing analysis result (ownership enforced)."""
+    deleted = _orchestrator.delete_analysis(analysis_id, browser_id)
 
     if not deleted:
         raise ApplicationError(

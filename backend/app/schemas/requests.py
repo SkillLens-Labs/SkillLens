@@ -38,6 +38,9 @@ class ResumeAnalysisRequest(BaseModel):
 
     options: AnalysisOptions = Field(default_factory=AnalysisOptions)
     client_metadata: ClientMetadata | None = None
+    # Opaque browser identifier generated client-side. Persisted with the
+    # analysis and enforced on read/delete for history isolation.
+    browser_id: str | None = None
 
 
 class ResumeJDAnalysisRequest(BaseModel):
@@ -45,3 +48,4 @@ class ResumeJDAnalysisRequest(BaseModel):
 
     options: AnalysisOptions = Field(default_factory=AnalysisOptions)
     client_metadata: ClientMetadata | None = None
+    browser_id: str | None = None

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AnalysisResult, Recommendation } from "../types/analysis";
 import {
   Header,
@@ -19,6 +19,26 @@ import {
 import "./styles.css";
 
 const API_BASE = "http://127.0.0.1:8000/api/v1";
+
+const BROWSER_ID_KEY = "skilllens_browser_id";
+const LAST_ANALYSIS_KEY = "skilllens_last_analysis";
+
+interface HistoryItem {
+  analysis_id: string;
+  created_at: string;
+  mode: string | null;
+  overall: number | null;
+  job_title: string | null;
+}
+
+function getBrowserId(): string {
+  let id = localStorage.getItem(BROWSER_ID_KEY);
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem(BROWSER_ID_KEY, id);
+  }
+  return id;
+}
 
 type Mode = "resume_only" | "resume_jd";
 type DashTab = "overview" | "match" | "recommendations" | "prompt";
@@ -395,6 +415,54 @@ export default function SkillLensApp() {
   } | null>(null);
 
   const analysisExists = result !== null || submitted;
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadHistory = async () => {
+      try {
+        const response = await fetch(
+          `${API_BASE}/analyses/history?browser_id=${encodeURIComponent(getBrowserId())}`,
+        );
+        if (!response.ok) return;
+        const body = (await response.json()) as { data: HistoryItem[] };
+        if (!cancelled) setHistory(body.data ?? []);
+      } catch {
+        /* server offline; ignore */
+      }
+    };
+    void loadHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [submitted]);
+
+  useEffect(() => {
+    const saved = localStorage.getItem(LAST_ANALYSIS_KEY);
+    if (!saved || result) return;
+    try {
+      const { id } = JSON.parse(saved) as { id: string };
+      void (async () => {
+        try {
+          const response = await fetch(
+            `${API_BASE}/analyses/${id}?browser_id=${encodeURIComponent(getBrowserId())}`,
+          );
+          if (!response.ok) {
+            localStorage.removeItem(LAST_ANALYSIS_KEY);
+            return;
+          }
+          const body = (await response.json()) as { data: AnalysisResult };
+          setResult(body.data);
+          setSubmitted(true);
+          setPage("dashboard");
+        } catch {
+          /* server offline; ignore */
+        }
+      })();
+    } catch {
+      localStorage.removeItem(LAST_ANALYSIS_KEY);
+    }
+  }, []);
 
   const runAnalysis = async () => {
     setSubmit({ running: true, error: null });
@@ -413,6 +481,8 @@ export default function SkillLensApp() {
         else if (payload.jdText.trim()) form.append("job_description_text", payload.jdText);
         else throw new Error("Provide a job description file or paste its text.");
       }
+
+      form.append("browser_id", getBrowserId());
 
       const endpoint = mode === "resume_jd" ? "/analyses/resume-jd" : "/analyses/resume";
       const response = await fetch(`${API_BASE}${endpoint}`, {
@@ -435,6 +505,10 @@ export default function SkillLensApp() {
       const body = await response.json();
       setResult(body.data as AnalysisResult);
       setSubmit({ running: false, error: null });
+      localStorage.setItem(
+        LAST_ANALYSIS_KEY,
+        JSON.stringify({ id: body.data.analysis_id }),
+      );
       setPage("dashboard");
     } catch (error) {
       setSubmit({ running: false, error: error instanceof Error ? error.message : "Unexpected error." });
@@ -474,7 +548,48 @@ export default function SkillLensApp() {
         </div>
       )}
 
-      {page === "landing" && <Landing onGetStarted={() => setPage("input")} />}
+      {page === "landing" && (
+        <>
+          <Landing onGetStarted={() => setPage("input")} />
+          {history.length > 0 && (
+            <section
+              className="history"
+              style={{ maxWidth: 900, margin: "0 auto 48px", padding: "0 24px" }}
+            >
+              <h2 style={{ fontSize: 20, marginBottom: 12 }}>Recent analyses</h2>
+              <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: 8 }}>
+                {history.map((item) => (
+                  <li key={item.analysis_id}>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      style={{ width: "100%", textAlign: "left" }}
+                      onClick={() => {
+                        void (async () => {
+                          try {
+                            const response = await fetch(
+                              `${API_BASE}/analyses/${item.analysis_id}?browser_id=${encodeURIComponent(getBrowserId())}`,
+                            );
+                            if (!response.ok) return;
+                            const body = (await response.json()) as { data: AnalysisResult };
+                            setResult(body.data);
+                            setSubmitted(true);
+                            setPage("dashboard");
+                          } catch { /* ignore */ }
+                        })();
+                      }}
+                    >
+                      {item.job_title ?? "Resume analysis"}
+                      {item.overall != null ? ` · ${Number(item.overall).toFixed(1)}/100` : ""}
+                      {item.created_at ? ` · ${new Date(item.created_at + "Z").toLocaleString()}` : ""}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
       {page === "input" && (
         <InputPage mode={mode} setMode={setMode} submit={handleInputSubmit} state={submit} />
       )}

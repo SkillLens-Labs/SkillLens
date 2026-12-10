@@ -1,397 +1,579 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
-import "./zero-dashboard.css";
+import React, { useEffect, useRef, useState } from "react";
 
-function CountUp({ to, decimals = 0, suffix = "", duration = 1400 }: { to: number; decimals?: number; suffix?: string; duration?: number }) {
-  const [value, setValue] = useState(0);
-  const ref = useRef<HTMLSpanElement>(null);
-  const started = useRef(false);
+interface ZeroStatePageProps {
+  /** Send the user to the upload page. */
+  onUpload: () => void;
+  /** Optional: send the user back to the home page. */
+  onHome?: () => void;
+}
 
+/* ============================ Scroll hooks ============================ */
+
+function useReveal(root: React.RefObject<HTMLElement>) {
   useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
+    const els = root.current?.querySelectorAll<HTMLElement>("[data-reveal]");
+    if (!els) return;
     const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries[0].isIntersecting || started.current) return;
-        started.current = true;
-        const t0 = performance.now();
-        const tick = (t: number) => {
-          const p = Math.min(1, (t - t0) / duration);
-          const eased = 1 - Math.pow(1 - p, 3);
-          setValue(to * eased);
-          if (p < 1) requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      },
-      { threshold: 0.4 },
+      (entries) =>
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("is-in");
+            io.unobserve(e.target);
+          }
+        }),
+      { threshold: 0.15, rootMargin: "0px 0px -6% 0px" },
     );
-    io.observe(node);
+    els.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [to, duration]);
-
-  return (
-    <span ref={ref} style={{ fontVariantNumeric: "tabular-nums" }}>
-      {value.toFixed(decimals)}
-      {suffix}
-    </span>
-  );
+  }, [root]);
 }
 
-function Tilt({ children, className = "", strong = false }: { children: React.ReactNode; className?: string; strong?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  const onMove = useCallback(
-    (e: React.MouseEvent) => {
-      const el = ref.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5;
-      const y = (e.clientY - r.top) / r.height - 0.5;
-      const k = strong ? 5 : 2.5;
-      el.style.transform = `perspective(1100px) rotateX(${(-y * k).toFixed(2)}deg) rotateY(${(x * k).toFixed(2)}deg)`;
-      el.style.setProperty("--mx", `${(x * 100 + 50).toFixed(1)}%`);
-      el.style.setProperty("--my", `${(y * 100 + 50).toFixed(1)}%`);
-    },
-    [strong],
-  );
-
-  const onLeave = useCallback(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.transform = "perspective(1100px) rotateX(0deg) rotateY(0deg)";
-  }, []);
-
-  return (
-    <div ref={ref} className={className} onMouseMove={onMove} onMouseLeave={onLeave}>
-      {children}
-    </div>
-  );
+function useScrollFx(root: React.RefObject<HTMLElement>) {
+  useEffect(() => {
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const y = window.scrollY;
+      root.current?.style.setProperty("--sy", String(Math.round(y)));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [root]);
 }
 
-function Ring({ score, size = 96, color = "#1d2740", track = "rgba(11,17,32,0.08)", label }: { score: number; size?: number; color?: string; track?: string; label?: string }) {
-  const r = (size - 10) / 2;
-  const c = 2 * Math.PI * r;
-  const dash = (score / 100) * c;
-  return (
-    <div className="sl-ring" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="sl-ring__svg">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke={track} strokeWidth="7" fill="none" />
-        <circle
-          cx={size / 2} cy={size / 2} r={r}
-          stroke={color} strokeWidth="7" fill="none" strokeLinecap="round"
-          strokeDasharray={`${dash} ${c}`}
-          className="sl-ring__fill"
-          style={{ ["--dash" as string]: `${dash}`, ["--c" as string]: `${c}` }}
-        />
-      </svg>
-      <div className="sl-ring__center">
-        <strong style={{ fontSize: size > 80 ? "1.05rem" : "0.85rem" }}>
-          <CountUp to={score} decimals={1} />
-        </strong>
-        {label && <span>{label}</span>}
-      </div>
-    </div>
-  );
-}
+/* ============================== Icons ============================== */
 
-function ZeroStateDashboard({ onStartAnalysis }: { onStartAnalysis: () => void }) {
-  return (
-    <div className="slz-page">
-      <div className="slz-aurora" aria-hidden="true">
-        <span className="slz-blob slz-blob--1" />
-        <span className="slz-blob slz-blob--2" />
-        <span className="slz-blob slz-blob--3" />
-      </div>
+const svgProps = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 3,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+};
 
-      <main className="slz-shell">
+const Arrow = () => (
+  <svg width="18" height="18" {...svgProps}>
+    <line x1="5" y1="12" x2="19" y2="12" />
+    <polyline points="12 5 19 12 12 19" />
+  </svg>
+);
+const Lock = () => (
+  <svg width="16" height="16" {...svgProps}>
+    <rect x="4" y="11" width="16" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+);
+const Check = () => (
+  <svg width="18" height="18" {...svgProps} strokeWidth={4}>
+    <polyline className="zs-check-path" points="4 13 10 19 20 6" />
+  </svg>
+);
 
-        <section className="slz-hero">
-          <div className="slz-hero__copy">
-            <div className="slz-hero__badge">
-              <span className="slz-pulse" />
-              Analysis dashboard
-              <span className="slz-sep">·</span>
-              <em>no analysis yet</em>
+/* ======================== Ghost dashboard preview ======================== */
+
+type TabId = "overview" | "skills" | "gaps" | "improve";
+
+const tabs: { id: TabId; label: string; title: string; body: string }[] = [
+  {
+    id: "overview",
+    label: "Overview",
+    title: "Your fit score at a glance",
+    body: "One score for how well your resume matches the job, with the strongest and weakest areas called out.",
+  },
+  {
+    id: "skills",
+    label: "Skills",
+    title: "Every skill, matched or not",
+    body: "Skills found in your resume, lined up against the ones the job asks for.",
+  },
+  {
+    id: "gaps",
+    label: "Gaps",
+    title: "What the job wants and you did not show",
+    body: "Missing skills and keywords, ranked by how much they matter to the role.",
+  },
+  {
+    id: "improve",
+    label: "Improve",
+    title: "Recommendations you can act on",
+    body: "Specific edits for each gap, plus a ready-made prompt to improve your resume.",
+  },
+];
+
+const Skel: React.FC<{ w?: string; h?: number; tone?: string }> = ({ w = "100%", h = 14, tone }) => (
+  <i className={`zs-skel${tone ? ` zs-skel-${tone}` : ""}`} style={{ width: w, height: h }} />
+);
+
+const GhostPanel: React.FC<{ id: TabId }> = ({ id }) => {
+  if (id === "overview")
+    return (
+      <div className="zs-g-overview">
+        <div className="zs-g-gauge">
+          <span>?</span>
+        </div>
+        <div className="zs-g-stats">
+          {[0, 1, 2].map((i) => (
+            <div className="zs-g-stat" key={i}>
+              <Skel w="50%" h={12} />
+              <Skel w="80%" h={26} tone="sun" />
             </div>
+          ))}
+        </div>
+      </div>
+    );
+  if (id === "skills")
+    return (
+      <div className="zs-g-chips">
+        {[70, 110, 90, 130, 80, 100, 120, 76, 96, 112].map((w, i) => (
+          <Skel key={i} w={`${w}px`} h={32} tone={i % 3 === 0 ? "mint" : i % 3 === 1 ? "blue" : undefined} />
+        ))}
+      </div>
+    );
+  if (id === "gaps")
+    return (
+      <div className="zs-g-rows">
+        {[88, 64, 46, 30].map((w, i) => (
+          <div className="zs-g-row" key={i}>
+            <Skel w="22%" h={16} />
+            <div className="zs-g-track"><span style={{ width: `${w}%` }} /></div>
+          </div>
+        ))}
+      </div>
+    );
+  return (
+    <div className="zs-g-improve">
+      <div className="zs-g-recs">
+        {[0, 1, 2].map((i) => (
+          <div className="zs-g-rec" key={i}>
+            <Skel w="40%" h={14} tone="pink" />
+            <Skel w="90%" h={10} />
+            <Skel w="68%" h={10} />
+          </div>
+        ))}
+      </div>
+      <div className="zs-g-prompt">
+        <Skel w="34%" h={12} />
+        <Skel h={10} />
+        <Skel w="92%" h={10} />
+        <Skel w="76%" h={10} />
+      </div>
+    </div>
+  );
+};
 
-            <h1 className="slz-hero__title">
-              See what a hiring team
-              <br />
-              <span className="slz-hero__accent">sees in your resume.</span>
-            </h1>
+/* ============================== Content ============================== */
 
-            <p className="slz-hero__sub">
-              Six engines score quality, ATS readability, career direction,
-              language and job fit. Every claim is grounded in evidence from
-              your own documents, so you can verify it rather than trust it.
-            </p>
+const needs = [
+  { t: "Your resume", b: "A PDF or DOCX file up to 10 MB.", tag: "Required", tone: "blue" },
+  { t: "A job description", b: "Upload it or paste the text. Skip it for a resume-only analysis.", tag: "Optional", tone: "pink" },
+  { t: "About 10 seconds", b: "That is how long the analysis usually takes.", tag: "Quick", tone: "mint" },
+];
 
-            <div className="slz-hero__cta">
-              <button className="slz-btn slz-btn--primary" onClick={onStartAnalysis}>
-                Run your first analysis
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+const gets = [
+  { t: "Fit score", b: "How close your resume is to the job.", c: "sun", r: "-1.5deg" },
+  { t: "Skill match", b: "What lines up, side by side.", c: "mint", r: "1.2deg" },
+  { t: "Gap list", b: "What is missing, in priority order.", c: "pink", r: "-0.8deg" },
+  { t: "Next steps", b: "Edits you can make right away.", c: "blue", r: "1.5deg" },
+];
+
+/* ============================== Page ============================== */
+
+export default function ZeroStatePage({ onUpload, onHome }: ZeroStatePageProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [tab, setTab] = useState<TabId>("overview");
+
+  useReveal(rootRef);
+  useScrollFx(rootRef);
+
+  const active = tabs.find((t) => t.id === tab)!;
+
+  const onTabKey = (e: React.KeyboardEvent) => {
+    const i = tabs.findIndex((t) => t.id === tab);
+    if (e.key === "ArrowRight") setTab(tabs[(i + 1) % tabs.length].id);
+    if (e.key === "ArrowLeft") setTab(tabs[(i - 1 + tabs.length) % tabs.length].id);
+  };
+
+  return (
+    <div className="zs" ref={rootRef}>
+      {/* ------------------------------ Hero ------------------------------ */}
+      <header className="zs-hero">
+        <div className="zs-shape zs-shape-a" aria-hidden="true" />
+        <div className="zs-shape zs-shape-b" aria-hidden="true" />
+        <div className="zs-shape zs-shape-c" aria-hidden="true" />
+
+        <div className="zs-hero-copy">
+          <h1 className="zs-h1">
+            <span className="zs-line"><span style={{ ["--d" as any]: "0ms" }}>Nothing here</span></span>
+            <span className="zs-line"><span className="zs-mark" style={{ ["--d" as any]: "120ms" }}>yet. Let's fix that.</span></span>
+          </h1>
+          <p className="zs-lead zs-load" style={{ ["--d" as any]: "420ms" }}>
+            Your dashboard fills up after your first analysis. Upload a resume and the results will show up here.
+          </p>
+          <div className="zs-cta-row zs-load" style={{ ["--d" as any]: "560ms" }}>
+            <button type="button" className="zs-btn zs-btn-blue" onClick={onUpload}>
+              Upload resume <Arrow />
+            </button>
+            {onHome && (
+              <button type="button" className="zs-btn zs-btn-white" onClick={onHome}>
+                Back to home
               </button>
-              <span className="slz-hero__hint">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.7" />
-                  <path d="M8 10V8a4 4 0 018 0v2" stroke="currentColor" strokeWidth="1.7" />
-                </svg>
-                5–10 seconds · nothing stored, ever
-              </span>
-            </div>
+            )}
+          </div>
+        </div>
 
-            <div className="slz-hero__stats">
-              <div className="slz-stat">
-                <strong><CountUp to={6} /></strong>
-                <span>analysis modules</span>
-              </div>
-              <div className="slz-stat__divider" />
-              <div className="slz-stat">
-                <strong><CountUp to={100} suffix="%" /></strong>
-                <span>evidence-backed</span>
-              </div>
-              <div className="slz-stat__divider" />
-              <div className="slz-stat">
-                <strong><CountUp to={0} /></strong>
-                <span>data retained</span>
-              </div>
+        <div className="zs-hero-art zs-load zs-load-pop" style={{ ["--d" as any]: "300ms" }}>
+          <div className="zs-zero-card">
+            <div className="zs-zero-bar"><i /><i /><i /><span>analyses</span></div>
+            <div className="zs-zero-body">
+              <div className="zs-zero-num">0</div>
+              <p>analyses run</p>
             </div>
           </div>
+          <span className="zs-sticker" aria-hidden="true">Empty</span>
+        </div>
+      </header>
 
-          <div className="slz-hero__demo">
-            <div className="slz-demo__frame">
-              <div className="slz-browser">
-                <div className="slz-browser__chrome">
-                  <span className="slz-dot" style={{ background: "#ff5f57" }} />
-                  <span className="slz-dot" style={{ background: "#febc2e" }} />
-                  <span className="slz-dot" style={{ background: "#28c840" }} />
-                  <span className="slz-url">
-                    <svg viewBox="0 0 24 24" fill="none">
-                      <rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.6" />
-                      <path d="M8 10V8a4 4 0 018 0v2" stroke="currentColor" strokeWidth="1.6" />
-                    </svg>
-                    skilllens.app
-                  </span>
-                  <span className="slz-progress"><i /><i /><i /><i /></span>
-                </div>
+      {/* --------------------------- Ghost dashboard --------------------------- */}
+      <section className="zs-section zs-preview-sec">
+        <div className="zs-head" data-reveal>
+          <h2 className="zs-h2">Here is what will show up</h2>
+          <p className="zs-sub">A preview of your dashboard. Pick a tab to see what each one holds.</p>
+        </div>
 
-                <div className="slz-stage">
-                  <div className="slz-scene slz-scene--home">
-                    <div className="slz-w slz-w--xl" />
-                    <div className="slz-w slz-w--l" />
-                    <div className="slz-w slz-w--s" />
-                    <div className="slz-wrow">
-                      <span className="slz-pill slz-pill--dark" />
-                      <span className="slz-pill slz-pill--ghost" />
-                    </div>
-                  </div>
+        <div className="zs-dash" data-reveal="pop">
+          <div className="zs-dash-bar">
+            <i /><i /><i />
+            <span className="zs-lockpill"><Lock /> Locked until your first analysis</span>
+          </div>
 
-                  <div className="slz-scene slz-scene--upload">
-                    <div className="slz-upcard">
-                      <div className="slz-uphead">
-                        <span className="slz-uphead__t">Add documents</span>
-                        <span className="slz-uphead__s">2 of 2 attached</span>
-                      </div>
-                      <div className="slz-drop">
-                        <span className="slz-filerow slz-filerow--resume">
-                          <i />
-                          <span className="slz-filerow__txt" />
-                          <b className="slz-filerow__ok">
-                            <svg viewBox="0 0 24 24" fill="none">
-                              <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                          </b>
-                        </span>
-                        <span className="slz-filerow slz-filerow--jd">
-                          <i />
-                          <span className="slz-filerow__txt" />
-                          <b className="slz-filerow__ok">
-                            <svg viewBox="0 0 24 24" fill="none">
-                              <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                          </b>
-                        </span>
-                      </div>
-                      <span className="slz-pill slz-pill--blue">Run SkillLens analysis</span>
-                    </div>
-                  </div>
+          <div className="zs-tabs" role="tablist" aria-label="Dashboard preview" onKeyDown={onTabKey}>
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                id={`zs-tab-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls="zs-panel"
+                tabIndex={tab === t.id ? 0 : -1}
+                className={`zs-tab${tab === t.id ? " is-active" : ""}`}
+                onClick={() => setTab(t.id)}
+                type="button"
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
 
-                  <div className="slz-scene slz-scene--analyzing">
-                    <div className="slz-scan">
-                      <span className="slz-spin" />
-                      <span className="slz-core" />
-                    </div>
-                    <div className="slz-pipeline">
-                      <span>Parsing</span><span>Matching</span><span>Scoring</span><span>Explaining</span>
-                    </div>
-                  </div>
-
-                  <div className="slz-scene slz-scene--dash">
-                    <div className="slz-dashhead">
-                      <span className="slz-dashtick">
-                        <svg viewBox="0 0 24 24" fill="none">
-                          <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </span>
-                      <div>
-                        <span className="slz-dashk">Assessment</span>
-                        <strong>Strong fit</strong>
-                      </div>
-                      <span className="slz-dashscore">
-                        <CountUp to={82.4} decimals={1} />
-                        <small>/ 100</small>
-                      </span>
-                    </div>
-                    <div className="slz-dashbars">
-                      <div className="slz-dashbar"><span>Quality</span><i /><em>78.9</em></div>
-                      <div className="slz-dashbar"><span>ATS</span><i /><em>92.7</em></div>
-                      <div className="slz-dashbar"><span>JD fit</span><i /><em>94.0</em></div>
-                    </div>
-                  </div>
-
-                  <div className="slz-cap slz-cap--1">Open SkillLens</div>
-                  <div className="slz-cap slz-cap--2">Drop resume + job description</div>
-                  <div className="slz-cap slz-cap--3">Analyzing documents</div>
-                  <div className="slz-cap slz-cap--4">Evidence-backed report, ready</div>
-
-                  <span className="slz-cursor">
-                    <svg viewBox="0 0 24 24" fill="none">
-                      <path d="M4.8 2.1 18.6 12.9l-6.2.5 3.2 6.9-2.9 1.3-3.2-6.9-4.3 4.5z" fill="#0a0f1e" stroke="#ffffff" strokeWidth="1.7" strokeLinejoin="round" />
-                    </svg>
-                  </span>
-                </div>
+          <div className="zs-dash-body" id="zs-panel" role="tabpanel" aria-labelledby={`zs-tab-${tab}`}>
+            <div className="zs-panel" key={tab}>
+              <div className="zs-panel-copy">
+                <h3>{active.title}</h3>
+                <p>{active.body}</p>
+              </div>
+              <div className="zs-ghost">
+                <GhostPanel id={tab} />
               </div>
             </div>
           </div>
-        </section>
 
-        <section className="slz-report">
-          <div className="slz-report__intro">
-            <span className="slz-kicker">What lands in the dashboard</span>
-            <h2>A report you can verify,<br />not a black box.</h2>
-            <p>
-              Every number links back to a line in your resume or the job
-              description. Hover any card to feel the detail level.
-            </p>
+          <div className="zs-dash-foot">
+            <span>Preview only. Your own results will replace it.</span>
+            <button type="button" className="zs-btn zs-btn-sm zs-btn-blue" onClick={onUpload}>
+              Unlock with a resume <Arrow />
+            </button>
           </div>
+        </div>
+      </section>
 
-          <div className="slz-report__grid">
-            <Tilt className="slz-tile slz-tile--score" strong>
-              <span className="slz-tile__k">Overall job fit</span>
-              <Ring score={82.4} color="#1a7f4f" label="Strong fit" />
-              <div className="slz-tile__segment">
-                <span className="slz-seg" style={{ ["--seg" as string]: "62%", background: "#1a7f4f" }} />
-                <span className="slz-seg" style={{ ["--seg" as string]: "24%", background: "#c98a1c" }} />
-                <span className="slz-seg" style={{ ["--seg" as string]: "14%", background: "#c1301f" }} />
-              </div>
-              <div className="slz-tile__legend">
-                <span><i style={{ background: "#1a7f4f" }} />matched</span>
-                <span><i style={{ background: "#c98a1c" }} />partial</span>
-                <span><i style={{ background: "#c1301f" }} />missing</span>
-              </div>
-            </Tilt>
+      <div className="zs-band" aria-hidden="true">
+        <div className="zs-band-track">
+          {[0, 1].map((k) => (
+            <div className="zs-band-set" key={k}>
+              {["Fit score", "Skill match", "Gap list", "Next steps", "Improvement prompt"].map((t) => (
+                <span className="zs-band-item" key={t + k}>
+                  {t}
+                  <i />
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
 
-            <Tilt className="slz-tile slz-tile--findings">
-              <span className="slz-tile__k">Priority findings</span>
-              <div className="slz-finding">
-                <span className="slz-sev slz-sev--red">High</span>
-                <div>
-                  <strong>No quantified results in last role</strong>
-                  <p>Two recent bullets describe impact without numbers. The JD emphasizes metrics, so this caps your score.</p>
-                </div>
-              </div>
-              <div className="slz-finding">
-                <span className="slz-sev slz-sev--amber">Medium</span>
-                <div>
-                  <strong>Kubernetes skill reads as adjacent</strong>
-                  <p>Resume mentions deployments but never Kubernetes; the phrasing is 62% similar to the JD requirement.</p>
-                </div>
-              </div>
-              <div className="slz-finding">
-                <span className="slz-sev slz-sev--green">Low</span>
-                <div>
-                  <strong>Sections ordered correctly for ATS</strong>
-                  <p>Header, experience and skills parse cleanly with no table-based columns.</p>
-                </div>
-              </div>
-            </Tilt>
+      {/* ------------------------------ What you get ------------------------------ */}
+      <section className="zs-section zs-gets">
+        <div className="zs-gets-left" data-reveal="left">
+          <h2 className="zs-h2">Four things you will get</h2>
+          <p className="zs-sub">
+            Every analysis ends with answers you can use the same day.
+          </p>
+        </div>
+        <div className="zs-gets-grid">
+          {gets.map((g, i) => (
+            <div
+              key={g.t}
+              className={`zs-tile zs-tile-${g.c}`}
+              style={{ ["--r" as any]: g.r, ["--d" as any]: `${(i % 2) * 110}ms` }}
+              data-reveal="up"
+            >
+              <h3>{g.t}</h3>
+              <p>{g.b}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
-            <Tilt className="slz-tile slz-tile--evidence">
-              <span className="slz-tile__k">Traceable evidence — example</span>
-              <p className="slz-quote">
-                “Led a 400-node DynamoDB migration across 12 regional clusters
-                with zero-downtime replay, reducing p99 read latency by 38%.”
-              </p>
-              <div className="slz-slz-evidence">
-                <span className="slz-src">Resume · Experience · L34</span>
-                <span className="slz-similarity">↔ JD requirement 07 · 94% match</span>
-              </div>
-              <p className="slz-verdict">
-                This line satisfies both the “DynamoDB at scale” requirement and
-                partial “operational leadership” requirement.
-              </p>
-            </Tilt>
+      {/* ------------------------------ What you need ------------------------------ */}
+      <section className="zs-section zs-needs">
+        <div className="zs-head zs-head-center" data-reveal>
+          <h2 className="zs-h2">Before you upload</h2>
+          <p className="zs-sub">Have these ready and you are done in a minute.</p>
+        </div>
+        <div className="zs-needs-grid">
+          {needs.map((n, i) => (
+            <div
+              key={n.t}
+              className={`zs-need zs-need-${n.tone}`}
+              style={{ ["--d" as any]: `${i * 120}ms` }}
+              data-reveal="up"
+            >
+              <span className="zs-tick"><Check /></span>
+              <span className="zs-need-tag">{n.tag}</span>
+              <h3>{n.t}</h3>
+              <p>{n.b}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
-            <Tilt className="slz-tile slz-tile--actions">
-              <span className="slz-tile__k">Action plan, ranked</span>
-              <div className="slz-action">
-                <span className="slz-action__rank">1</span>
-                <div>
-                  <strong>Quantify two achievements</strong>
-                  <p>Impact · High &nbsp; Effort · Low</p>
-                </div>
-                <span className="slz-action__gain">+8.4</span>
-              </div>
-              <div className="slz-action">
-                <span className="slz-action__rank">2</span>
-                <div>
-                  <strong>Frame deployments as Kubernetes work</strong>
-                  <p>Impact · Medium &nbsp; Effort · Low</p>
-                </div>
-                <span className="slz-action__gain">+3.1</span>
-              </div>
-              <div className="slz-action">
-                <span className="slz-action__rank">3</span>
-                <div>
-                  <strong>Add a CI/CD exposure bullet</strong>
-                  <p>Impact · Medium &nbsp; Effort · Medium</p>
-                </div>
-                <span className="slz-action__gain">+2.2</span>
-              </div>
-            </Tilt>
-          </div>
-        </section>
-
-        <section className="slz-steps">
-          <div className="slz-step">
-            <span className="slz-step__num">1</span>
-            <div><h4>Upload your resume</h4><p>PDF or DOCX, up to 10 MB.</p></div>
-          </div>
-          <span className="slz-arrow" />
-          <div className="slz-step">
-            <span className="slz-step__num">2</span>
-            <div><h4>Optionally add the JD</h4><p>Unlocks fit scoring and gaps.</p></div>
-          </div>
-          <span className="slz-arrow" />
-          <div className="slz-step">
-            <span className="slz-step__num">3</span>
-            <div><h4>Verify the report</h4><p>Evidence for every score.</p></div>
-          </div>
-        </section>
-
-        <section className="slz-close">
-          <h2>Your first report is one file away.</h2>
-          <button className="slz-btn slz-btn--primary slz-btn--lg" onClick={onStartAnalysis}>
-            Run your first analysis
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+      {/* ------------------------------ CTA ------------------------------ */}
+      <section className="zs-cta-wrap">
+        <div className="zs-cta" data-reveal="pop">
+          <h2 className="zs-h2">Fill this dashboard.</h2>
+          <p className="zs-sub">Upload your resume to run your first analysis.</p>
+          <button type="button" className="zs-btn zs-btn-ink zs-btn-lg" onClick={onUpload}>
+            Upload resume <Arrow />
           </button>
-        </section>
-      </main>
+        </div>
+      </section>
+
+      <footer className="zs-footer">
+        <span>© {new Date().getFullYear()} SkillLens. All rights reserved.</span>
+        <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+          Back to top
+        </button>
+      </footer>
+
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Archivo+Black&display=swap');
+
+        html { scroll-behavior: smooth; }
+        html, body { margin: 0; padding: 0; height: auto; overflow-x: hidden; overflow-y: auto; }
+        #root { height: auto; overflow: visible; }
+
+        .zs {
+          --ink: #000; --paper: #fff; --sun: #ffd93d; --blue: #6c8cff; --pink: #ff8fc2; --mint: #2fe08a;
+          --line: 3px solid var(--ink);
+          --sy: 0;
+          --display: 'Archivo Black', 'Archivo', Impact, sans-serif;
+          font-family: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+          color: var(--ink);
+          background-color: var(--sun);
+          background-image: radial-gradient(#000 1.4px, transparent 1.6px);
+          background-size: 22px 22px;
+          overflow-x: clip;
+          position: relative;
+        }
+        .zs *, .zs *::before, .zs *::after { box-sizing: border-box; }
+        .zs :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 6px var(--paper); }
+
+        /* ---------- Buttons ---------- */
+        .zs-btn {
+          display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+          padding: 14px 26px; font-family: inherit; font-weight: 700; font-size: 16px; color: var(--ink);
+          background: var(--paper); border: var(--line); border-radius: 6px; box-shadow: 5px 5px 0 var(--ink);
+          cursor: pointer; transition: transform 0.08s ease, box-shadow 0.08s ease; white-space: nowrap;
+        }
+        .zs-btn:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--ink); }
+        .zs-btn:active { transform: translate(5px, 5px); box-shadow: 0 0 0 var(--ink); }
+        .zs-btn svg { transition: transform 0.15s ease; }
+        .zs-btn:hover svg { transform: translateX(4px); }
+        .zs-btn-blue { background: var(--blue); }
+        .zs-btn-white { background: var(--paper); }
+        .zs-btn-ink { background: var(--ink); color: var(--paper); }
+        .zs-btn-ink:hover { box-shadow: 8px 8px 0 var(--pink); }
+        .zs-btn-sm { padding: 9px 18px; font-size: 14.5px; box-shadow: 4px 4px 0 var(--ink); }
+        .zs-btn-lg { padding: 18px 34px; font-size: 18px; }
+
+        /* ---------- Hero ---------- */
+        .zs-hero {
+          position: relative; display: grid; grid-template-columns: 1.1fr 0.9fr; align-items: center; gap: 56px;
+          max-width: 1240px; margin: 0 auto; padding: 160px 32px 100px; min-height: 92svh;
+        }
+        .zs-h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(42px, 6.2vw, 86px); line-height: 1.02; letter-spacing: -0.02em; }
+        .zs-line { display: block; overflow: hidden; padding: 2px 0 6px; }
+        .zs-line > span { display: inline-block; transform: translateY(110%); animation: zs-rise 0.8s cubic-bezier(0.2, 0.9, 0.25, 1) forwards; animation-delay: var(--d, 0ms); }
+        .zs-mark { background: var(--paper); border: var(--line); padding: 0 14px; box-shadow: 8px 8px 0 var(--ink); margin: 6px 0 8px; }
+        .zs-lead { max-width: 50ch; margin: 30px 0 0; font-size: 20px; line-height: 1.5; font-weight: 600; }
+        .zs-cta-row { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 34px; }
+        .zs-load { opacity: 0; transform: translateY(24px); animation: zs-in 0.7s ease forwards; animation-delay: var(--d, 0ms); }
+        .zs-load-pop { transform: translateY(40px) rotate(4deg) scale(0.92); }
+        @keyframes zs-rise { to { transform: translateY(0); } }
+        @keyframes zs-in { to { opacity: 1; transform: none; } }
+
+        .zs-hero-art { position: relative; justify-self: center; width: 100%; max-width: 420px; }
+        .zs-zero-card { background: var(--paper); border: var(--line); border-radius: 10px; box-shadow: 10px 10px 0 var(--ink); overflow: hidden; animation: zs-bob 5s ease-in-out infinite; }
+        @keyframes zs-bob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-14px) rotate(1deg); } }
+        .zs-zero-bar, .zs-dash-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--pink); border-bottom: var(--line); }
+        .zs-zero-bar i, .zs-dash-bar i { width: 13px; height: 13px; background: var(--paper); border: 2px solid var(--ink); border-radius: 50%; }
+        .zs-zero-bar span { margin-left: 8px; font-weight: 700; font-size: 14px; }
+        .zs-zero-body { padding: 18px 20px 28px; text-align: center; background: repeating-linear-gradient(135deg, transparent 0 14px, rgba(0,0,0,0.05) 14px 16px); }
+        .zs-zero-num { font-family: var(--display); font-size: clamp(120px, 20vw, 200px); line-height: 1; color: var(--paper); -webkit-text-stroke: 4px var(--ink); text-shadow: 8px 8px 0 var(--ink); }
+        .zs-zero-body p { margin: 0; font-weight: 700; font-size: 18px; }
+        .zs-sticker { position: absolute; right: -22px; bottom: -26px; padding: 10px 20px; font-family: var(--display); font-size: 20px; background: var(--mint); border: var(--line); border-radius: 999px; box-shadow: 5px 5px 0 var(--ink); animation: zs-wiggle 3.2s ease-in-out infinite; }
+        @keyframes zs-wiggle { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(6deg) scale(1.06); } }
+
+        .zs-shape { position: absolute; border: var(--line); pointer-events: none; }
+        .zs-shape-a { width: 64px; height: 64px; left: 3%; top: 40px; background: var(--blue); border-radius: 50%; transform: translateY(calc(var(--sy) * -0.2px)); }
+        .zs-shape-b { width: 100px; height: 100px; right: 5%; top: 20px; background: var(--mint); transform: translateY(calc(var(--sy) * 0.2px)) rotate(calc(var(--sy) * 0.1deg)); box-shadow: 5px 5px 0 var(--ink); }
+        .zs-shape-c { width: 52px; height: 52px; left: 48%; bottom: 50px; background: var(--pink); border-radius: 50%; transform: translateY(calc(var(--sy) * -0.12px)); }
+
+        /* ---------- Sections ---------- */
+        .zs-section { max-width: 1240px; margin: 0 auto; padding: 110px 32px; }
+        .zs-head { display: inline-block; margin-bottom: 48px; padding: 22px 28px; background: var(--paper); border: var(--line); border-radius: 8px; box-shadow: 8px 8px 0 var(--ink); }
+        .zs-head-center { display: block; width: fit-content; margin-inline: auto; text-align: center; }
+        .zs-h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(32px, 4.6vw, 58px); line-height: 1.06; letter-spacing: -0.02em; }
+        .zs-sub { margin: 12px 0 0; font-size: 18px; font-weight: 600; max-width: 52ch; line-height: 1.5; }
+
+        [data-reveal] { opacity: 0; transform: translateY(40px); transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1); transition-delay: var(--d, 0ms); }
+        [data-reveal="left"] { transform: translateX(-50px); }
+        [data-reveal="pop"] { transform: scale(0.92) translateY(30px); }
+        [data-reveal].is-in { opacity: 1; transform: none; }
+        .zs-tile[data-reveal].is-in { transform: rotate(var(--r, 0deg)); }
+
+        /* ---------- Ghost dashboard ---------- */
+        .zs-dash { background: var(--paper); border: var(--line); border-radius: 12px; box-shadow: 12px 12px 0 var(--ink); overflow: hidden; }
+        .zs-dash-bar { background: var(--blue); }
+        .zs-lockpill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; font-weight: 700; font-size: 13px; background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; }
+        .zs-tabs { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 20px 0; border-bottom: var(--line); background: #f1f1f1; }
+        .zs-tab { padding: 10px 20px; font: 700 15px 'Archivo', sans-serif; color: var(--ink); background: var(--paper); border: var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; cursor: pointer; transform: translateY(3px); transition: background 0.1s ease, transform 0.1s ease; }
+        .zs-tab:hover { background: var(--sun); transform: translateY(-1px); }
+        .zs-tab.is-active { background: var(--pink); transform: translateY(3px); }
+        .zs-dash-body { padding: 32px; min-height: 360px; background: var(--paper); }
+        .zs-panel { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 36px; align-items: center; animation: zs-swap 0.45s cubic-bezier(0.2, 0.9, 0.25, 1); }
+        @keyframes zs-swap { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+        .zs-panel-copy h3 { margin: 0 0 12px; font-family: var(--display); font-weight: 400; font-size: 28px; line-height: 1.1; }
+        .zs-panel-copy p { margin: 0; font-size: 17px; line-height: 1.55; font-weight: 600; max-width: 40ch; }
+        .zs-ghost { padding: 24px; min-height: 260px; display: grid; align-content: center; background: repeating-linear-gradient(135deg, #fafafa 0 12px, #efefef 12px 14px); border: 3px dashed var(--ink); border-radius: 10px; }
+        .zs-dash-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 20px; border-top: var(--line); background: var(--sun); font-weight: 700; font-size: 14.5px; }
+
+        .zs-skel { display: block; background: #d8d8d8; border: 2px solid var(--ink); border-radius: 4px; position: relative; overflow: hidden; }
+        .zs-skel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.8) 50%, transparent 70%); transform: translateX(-100%); animation: zs-shine 1.8s ease-in-out infinite; }
+        @keyframes zs-shine { to { transform: translateX(100%); } }
+        .zs-skel-sun { background: var(--sun); }
+        .zs-skel-mint { background: var(--mint); }
+        .zs-skel-blue { background: var(--blue); }
+        .zs-skel-pink { background: var(--pink); }
+
+        .zs-g-overview { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+        .zs-g-gauge { width: 130px; height: 130px; display: grid; place-items: center; border: var(--line); border-radius: 50%; background: var(--paper); font-family: var(--display); font-size: 54px; box-shadow: 5px 5px 0 var(--ink); animation: zs-wiggle 4s ease-in-out infinite; }
+        .zs-g-stats { flex: 1; min-width: 180px; display: grid; gap: 12px; }
+        .zs-g-stat { display: grid; gap: 8px; padding: 12px; background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; }
+        .zs-g-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+        .zs-g-chips .zs-skel { border-radius: 999px; }
+        .zs-g-rows { display: grid; gap: 18px; }
+        .zs-g-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 14px; }
+        .zs-g-track { height: 20px; background: var(--paper); border: 2px solid var(--ink); border-radius: 4px; overflow: hidden; }
+        .zs-g-track span { display: block; height: 100%; background: var(--pink); border-right: 2px solid var(--ink); transform-origin: left; animation: zs-bar 2.6s ease-in-out infinite; }
+        @keyframes zs-bar { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.7); } }
+        .zs-g-improve { display: grid; gap: 14px; }
+        .zs-g-recs { display: grid; gap: 10px; }
+        .zs-g-rec, .zs-g-prompt { display: grid; gap: 8px; padding: 12px; background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; }
+        .zs-g-prompt { background: var(--sun); border-style: dashed; }
+
+        /* ---------- Marquee band ---------- */
+        .zs-band { position: relative; z-index: 2; overflow: hidden; margin: 0 -20px; background: var(--ink); color: var(--sun); border-block: var(--line); transform: rotate(-1.2deg); }
+        .zs-band-track { display: flex; width: max-content; animation: zs-scroll 28s linear infinite; }
+        .zs-band:hover .zs-band-track { animation-play-state: paused; }
+        .zs-band-set { display: flex; flex-shrink: 0; }
+        .zs-band-item { display: inline-flex; align-items: center; gap: 28px; padding: 16px 28px 16px 0; font-family: var(--display); font-size: 26px; white-space: nowrap; }
+        .zs-band-item i { width: 16px; height: 16px; background: currentColor; transform: rotate(45deg); }
+        @keyframes zs-scroll { to { transform: translateX(-50%); } }
+
+        /* ---------- What you get ---------- */
+        .zs-gets { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 64px; align-items: start; }
+        .zs-gets-left { position: sticky; top: 130px; padding: 34px; background: var(--paper); border: var(--line); border-radius: 10px; box-shadow: 10px 10px 0 var(--ink); }
+        .zs-gets-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 28px; padding-right: 10px; }
+        .zs-gets-grid .zs-tile:nth-child(even) { margin-top: 40px; }
+        .zs-tile { padding: 28px; border: var(--line); border-radius: 10px; box-shadow: 8px 8px 0 var(--ink); transition: transform 0.2s ease, box-shadow 0.2s ease; }
+        .zs-tile.is-in:hover { transform: rotate(0deg) translate(-4px, -4px); box-shadow: 12px 12px 0 var(--ink); }
+        .zs-tile-sun { background: var(--sun); } .zs-tile-mint { background: var(--mint); } .zs-tile-pink { background: var(--pink); } .zs-tile-blue { background: var(--blue); }
+        .zs-tile h3 { margin: 0 0 10px; font-family: var(--display); font-weight: 400; font-size: 24px; }
+        .zs-tile p { margin: 0; font-size: 16.5px; line-height: 1.5; font-weight: 600; }
+
+        /* ---------- What you need ---------- */
+        .zs-needs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+        .zs-need { position: relative; padding: 70px 26px 28px; border: var(--line); border-radius: 10px; box-shadow: 8px 8px 0 var(--ink); transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.6s ease; }
+        .zs-need.is-in:hover { transform: translate(-4px, -4px); box-shadow: 12px 12px 0 var(--ink); }
+        .zs-need-blue { background: var(--blue); } .zs-need-pink { background: var(--pink); } .zs-need-mint { background: var(--mint); }
+        .zs-need h3 { margin: 12px 0 8px; font-family: var(--display); font-weight: 400; font-size: 24px; }
+        .zs-need p { margin: 0; font-size: 16.5px; line-height: 1.5; font-weight: 600; }
+        .zs-need-tag { display: inline-block; padding: 3px 12px; font-weight: 700; font-size: 13px; background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; }
+        .zs-tick { position: absolute; top: 18px; left: 22px; width: 38px; height: 38px; display: grid; place-items: center; background: var(--paper); border: var(--line); border-radius: 6px; }
+        .zs-check-path { stroke-dasharray: 30; stroke-dashoffset: 30; transition: stroke-dashoffset 0.35s ease; }
+        .zs-need.is-in .zs-check-path { stroke-dashoffset: 0; transition-delay: 0.5s; }
+        .zs-need:hover .zs-tick { background: var(--sun); transform: rotate(-8deg); }
+        .zs-tick { transition: background 0.1s ease, transform 0.15s ease; }
+
+        /* ---------- CTA + footer ---------- */
+        .zs-cta-wrap { max-width: 1240px; margin: 0 auto; padding: 10px 32px 130px; }
+        .zs-cta { display: grid; justify-items: start; gap: 8px; padding: 56px; background: var(--mint); border: var(--line); border-radius: 12px; box-shadow: 12px 12px 0 var(--ink); }
+        .zs-cta .zs-btn { margin-top: 26px; }
+        .zs-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 22px 32px; background: var(--ink); color: var(--paper); border-top: var(--line); font-weight: 600; font-size: 14.5px; }
+        .zs-footer button { padding: 0; background: none; border: 0; border-bottom: 3px solid transparent; font: inherit; font-weight: 700; color: var(--sun); cursor: pointer; transition: border-color 0.1s ease; }
+        .zs-footer button:hover { border-color: var(--sun); }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 980px) {
+          .zs-hero { grid-template-columns: 1fr; padding-top: 40px; gap: 70px; }
+          .zs-panel { grid-template-columns: 1fr; gap: 24px; }
+          .zs-gets { grid-template-columns: 1fr; gap: 48px; }
+          .zs-gets-left { position: static; }
+          .zs-needs-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 640px) {
+          .zs-section { padding: 80px 20px; }
+          .zs-hero { padding: 32px 20px 80px; }
+          .zs-dash-body { padding: 20px; }
+          .zs-gets-grid { grid-template-columns: 1fr; }
+          .zs-gets-grid .zs-tile:nth-child(even) { margin-top: 0; }
+          .zs-cta { padding: 32px 24px; }
+          .zs-cta-wrap { padding: 10px 20px 90px; }
+          .zs-band-item { font-size: 20px; }
+          .zs-lockpill { display: none; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          html { scroll-behavior: auto; }
+          .zs *, .zs *::before, .zs *::after { animation: none !important; transition: none !important; }
+          .zs-line > span, .zs-load { transform: none !important; opacity: 1 !important; }
+          [data-reveal] { opacity: 1 !important; transform: none !important; }
+          .zs-tile[data-reveal] { transform: rotate(var(--r, 0deg)) !important; }
+          .zs-check-path { stroke-dashoffset: 0; }
+          .zs-shape { transform: none !important; }
+        }
+      `}</style>
     </div>
   );
 }
-
-export default ZeroStateDashboard;

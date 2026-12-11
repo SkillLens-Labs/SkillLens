@@ -357,7 +357,7 @@ function getBrowserId(): string {
 
   if (!id) {
     id = crypto.randomUUID();
-    localStorage.setItem(BROWSER_ID_KEY, id);
+    sessionStorage.setItem(BROWSER_ID_KEY, id);
   }
 
   return id;
@@ -451,7 +451,7 @@ export default function UploadPage({ onAnalysisComplete }: UploadPageProps) {
 
       // Save analysis ID for future recovery
       if (body.data.analysis_id) {
-        localStorage.setItem(
+        sessionStorage.setItem(
           "skilllens_last_analysis",
           JSON.stringify({ id: body.data.analysis_id }),
         );

@@ -1,6 +1,8 @@
+type Page = "home" | "input" | "dashboard";
 import React, { useEffect, useRef } from "react";
 
 interface HomePageProps {
+  onNavigate?: (nextPage: Page) => void;
   /** Called by every "Analyze my resume" button. Route to your upload page here. */
   onGetStarted: () => void;
 }
@@ -8,7 +10,7 @@ interface HomePageProps {
 /* ============================ Scroll hooks ============================ */
 
 /** Reveals every [data-reveal] element once it enters the viewport. */
-function useReveal(root: React.RefObject<HTMLElement>) {
+function useReveal(root: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const els = root.current?.querySelectorAll<HTMLElement>("[data-reveal]");
     if (!els) return;
@@ -30,8 +32,8 @@ function useReveal(root: React.RefObject<HTMLElement>) {
 
 /** Feeds scroll position to CSS (--sy) and the progress bar. Nav removed (AppLayout owns the header). */
 function useScrollFx(
-  root: React.RefObject<HTMLElement>,
-  bar: React.RefObject<HTMLElement>,
+  root: React.RefObject<HTMLElement | null>,
+  bar: React.RefObject<HTMLElement | null>,
 ) {
   useEffect(() => {
     let raf = 0;

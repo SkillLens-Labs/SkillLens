@@ -25,7 +25,12 @@ class AnalysisStore:
     visitor cannot read or delete another visitor's analysis. Supplying
     no browser_id keeps the previous backward-compatible behavior.
     Pass db_path=None for a pure in-memory fallback.
+
+    Analyses older than RETENTION_DAYS are pruned when the store first
+    opens in a process, so nothing is kept indefinitely.
     """
+
+    RETENTION_DAYS = 7
 
     def __init__(self, db_path: str | None = "skilllens.db") -> None:
         self._memory: dict[str, tuple[AnalysisResult, str | None]] = {}
@@ -52,6 +57,11 @@ class AnalysisStore:
             self._conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_analyses_browser_id "
                 "ON analyses (browser_id)"
+            )
+            self._conn.execute(
+                "DELETE FROM analyses "
+                "WHERE created_at < datetime('now', ?)",
+                (f"-{self.RETENTION_DAYS} days",),
             )
             self._conn.commit()
         return self._conn
@@ -189,6 +199,26 @@ class AnalysisStore:
                     result = cached[0]
                     del self._memory[analysis_id]
         return result if result is not None else default
+
+    def delete_for_browser(self, browser_id: str) -> int:
+        """Delete every analysis owned by one browser. Returns the count."""
+        with self._lock:
+            stale = [
+                analysis_id
+                for analysis_id, entry in self._memory.items()
+                if entry[1] == browser_id
+            ]
+            for analysis_id in stale:
+                del self._memory[analysis_id]
+            conn = self._ensure_connection()
+            if conn is None:
+                return len(stale)
+            cursor = conn.execute(
+                "DELETE FROM analyses WHERE browser_id = ?",
+                (browser_id,),
+            )
+            conn.commit()
+            return cursor.rowcount
 
     @staticmethod
     def _summarize(result: AnalysisResult) -> str:

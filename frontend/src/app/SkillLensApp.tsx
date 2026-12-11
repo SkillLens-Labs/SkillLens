@@ -1,5 +1,5 @@
 
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import AppLayout from "./AppLayout";
 import HomePage from "./HomePage";
@@ -29,7 +29,7 @@ export default function SkillLensApp() {
 
     const restoreAnalysis = async () => {
       try {
-        const savedAnalysis = localStorage.getItem(LAST_ANALYSIS_KEY);
+        const savedAnalysis = sessionStorage.getItem(LAST_ANALYSIS_KEY);
         const browserId = localStorage.getItem(BROWSER_ID_KEY);
 
         if (!savedAnalysis || !browserId) {
@@ -40,7 +40,7 @@ export default function SkillLensApp() {
         const analysisId = parsed?.id;
 
         if (!analysisId) {
-          localStorage.removeItem(LAST_ANALYSIS_KEY);
+          sessionStorage.removeItem(LAST_ANALYSIS_KEY);
           return;
         }
 
@@ -54,7 +54,7 @@ export default function SkillLensApp() {
 
         if (response.status === 404) {
           // The saved analysis no longer exists or does not belong to this browser.
-          localStorage.removeItem(LAST_ANALYSIS_KEY);
+          sessionStorage.removeItem(LAST_ANALYSIS_KEY);
           return;
         }
 
@@ -110,7 +110,7 @@ export default function SkillLensApp() {
     setResumeFilename(null);
 
     // Remove the previous analysis pointer when starting a new analysis.
-    localStorage.removeItem(LAST_ANALYSIS_KEY);
+    sessionStorage.removeItem(LAST_ANALYSIS_KEY);
 
     navigate("input");
   };
@@ -122,7 +122,10 @@ export default function SkillLensApp() {
       onNewAnalysis={startNewAnalysis}
     >
       {page === "home" && (
-        <HomePage onNavigate={navigate} />
+        <HomePage
+  onNavigate={navigate}
+  onGetStarted={() => navigate("input")}
+/>
       )}
 
       {page === "input" && (
@@ -137,10 +140,17 @@ export default function SkillLensApp() {
             result={analysisResult}
             resumeFilename={resumeFilename}
             onNewAnalysis={startNewAnalysis}
+            onAllRecordsDeleted={() => {
+              sessionStorage.removeItem(LAST_ANALYSIS_KEY);
+              setAnalysisResult(null);
+              setResumeFilename(null);
+              navigate("dashboard");
+            }}
           />
         ) : (
           <ZeroStateDashboard
             onNewAnalysis={startNewAnalysis}
+            onUpload={() => navigate("input")}
           />
         )
       )}

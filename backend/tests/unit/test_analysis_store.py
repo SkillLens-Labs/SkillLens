@@ -130,3 +130,63 @@ def test_orchestrator_uses_injected_store() -> None:
     assert orchestrator.delete_analysis("a-5", "browser-b") is False
     assert orchestrator.delete_analysis("a-5", "browser-a") is True
     assert orchestrator.get_analysis("a-5", "browser-a") is None
+
+
+def test_delete_for_browser_clears_only_that_browser() -> None:
+    store = AnalysisStore(db_path=None)
+    store.set(
+        "b-1",
+        AnalysisResult.model_construct(analysis_id="b-1"),
+        browser_id="browser-a",
+    )
+    store.set(
+        "b-2",
+        AnalysisResult.model_construct(analysis_id="b-2"),
+        browser_id="browser-b",
+    )
+
+    deleted = store.delete_for_browser("browser-a")
+
+    assert deleted == 1
+    assert store.get("b-1", browser_id="browser-a") is None
+    assert store.get("b-2", browser_id="browser-b") is not None
+
+
+def test_old_analyses_are_pruned_on_store_open(tmp_path) -> None:
+    import sqlite3
+
+    db_path = str(tmp_path / "skilllens.db")
+    store = AnalysisStore(db_path=db_path)
+    store.set(
+        "old-1",
+        AnalysisResult.model_construct(analysis_id="old-1"),
+        browser_id="browser-a",
+    )
+    store.set(
+        "new-1",
+        AnalysisResult.model_construct(analysis_id="new-1"),
+        browser_id="browser-a",
+    )
+
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        "UPDATE analyses SET created_at = datetime('now', '-30 days') "
+        "WHERE analysis_id = 'old-1'"
+    )
+    conn.commit()
+    conn.close()
+
+    # A fresh store on the same file prunes old rows at open.
+    # Pruning is lazy: it runs on the first DB access in the process.
+    second = AnalysisStore(db_path=db_path)
+    assert second.get("old-1", browser_id="browser-a") is None
+
+    import sqlite3
+
+    conn = sqlite3.connect(db_path)
+    remaining = [
+        row[0]
+        for row in conn.execute("SELECT analysis_id FROM analyses").fetchall()
+    ]
+    conn.close()
+    assert remaining == ["new-1"]

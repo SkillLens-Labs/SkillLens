@@ -8,10 +8,23 @@ import {
 } from "react";
 import type { AnalysisResult, Recommendation } from "../types/analysis";
 
+const API_BASE = "http://127.0.0.1:8000/api/v1";
+const BROWSER_ID_KEY = "skilllens_browser_id";
+
+function getBrowserId(): string {
+  let id = localStorage.getItem(BROWSER_ID_KEY);
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem(BROWSER_ID_KEY, id);
+  }
+  return id;
+}
+
 interface Props {
   result: AnalysisResult;
   resumeFilename?: string | null;
   onNewAnalysis: () => void;
+  onAllRecordsDeleted?: () => void;
 }
 
 type R = Record<string, any>;
@@ -132,11 +145,18 @@ const Empty = ({ children }: { children: ReactNode }) => <p className="sx-empty"
 
 /* ---------- main ---------- */
 
-export default function SkillLensDashboard({ result, resumeFilename, onNewAnalysis }: Props) {
+export default function SkillLensDashboard({
+  result,
+  resumeFilename,
+  onNewAnalysis,
+  onAllRecordsDeleted,
+}: Props) {
   const d = result as AnalysisResult & R;
   const [page, setPage] = useState("overview");
   const [open, setOpen] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [comparison, setComparison] = useState<AnalysisResult | null>(null);
+  const [deleteNote, setDeleteNote] = useState<string | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -193,7 +213,7 @@ export default function SkillLensDashboard({ result, resumeFilename, onNewAnalys
   const t = tone(score);
   const resume = d.resume_profile;
   const skills = d.skill_analysis ?? {};
-  const xai = d.xai ?? {};
+  const xai = (d.xai ?? {}) as Record<string, any>;
   const ats = d.ats_intelligence;
   const quality = d.resume_quality;
   const lang = d.language_quality;
@@ -206,6 +226,65 @@ export default function SkillLensDashboard({ result, resumeFilename, onNewAnalys
   const coverage = total ? Math.round(((matched.length + partial.length * 0.5) / total) * 100) : null;
   const name = resume?.contact?.name;
   const jobTitle = d.job_profile?.job_title;
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const bid = getBrowserId();
+        const historyResponse = await fetch(
+          `${API_BASE}/analyses/history?browser_id=${encodeURIComponent(bid)}`,
+        );
+        if (!historyResponse.ok) return;
+        const historyBody = (await historyResponse.json()) as {
+          data: { analysis_id: string; job_title: string | null }[];
+        };
+        if (cancelled) return;
+        const previous = (historyBody.data ?? []).find(
+          (item) =>
+            item.analysis_id !== d.analysis_id &&
+            (item.job_title ?? null) === (jobTitle ?? null),
+        );
+        if (!previous) return;
+        const fullResponse = await fetch(
+          `${API_BASE}/analyses/${previous.analysis_id}?browser_id=${encodeURIComponent(bid)}`,
+        );
+        if (!fullResponse.ok) return;
+        const full = (await fullResponse.json()) as { data: AnalysisResult };
+        if (!cancelled) setComparison(full.data);
+      } catch {
+        /* server offline; comparison stays hidden */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [d.analysis_id, jobTitle]);
+
+  async function deleteMyRecords() {
+    if (!window.confirm("Delete all your stored analyses? This cannot be undone.")) {
+      return;
+    }
+    try {
+      const response = await fetch(
+        `${API_BASE}/analyses/history?browser_id=${encodeURIComponent(getBrowserId())}`,
+        { method: "DELETE" },
+      );
+      const body = response.ok
+        ? ((await response.json()) as { deleted?: number })
+        : null;
+      sessionStorage.removeItem("skilllens_last_analysis");
+      onAllRecordsDeleted?.();
+      setComparison(null);
+      setDeleteNote(
+        body?.deleted != null
+          ? `${body.deleted} analysis record(s) deleted.`
+          : "Your records were deleted.",
+      );
+    } catch {
+      setDeleteNote("Could not reach the server. Nothing was deleted.");
+    }
+  }
 
   const recs = useMemo(
     () =>
@@ -221,7 +300,7 @@ export default function SkillLensDashboard({ result, resumeFilename, onNewAnalys
   const strengths: string[] = xai.strengths?.length ? xai.strengths : career?.strengths ?? [];
   const weaknesses: string[] = xai.weaknesses?.length ? xai.weaknesses : career?.limitations ?? [];
 
-  const reqs: R[] = d.job_profile?.metadata?.requirements ?? [];
+  const reqs: R[] = (d.job_profile?.metadata?.requirements ?? []) as R[];
   const aligns: R[] = d.matching?.requirement_alignments ?? [];
   const alignById = new Map(aligns.map((a) => [a.requirement_id, a]));
   const reqCount = { good: 0, warn: 0, risk: 0 };
@@ -240,7 +319,7 @@ export default function SkillLensDashboard({ result, resumeFilename, onNewAnalys
     return [...m].map(([k, v]) => ({ dimension: k, score: (v.pts / v.n) * 100, n: v.n }));
   }, [reqs, aligns]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const lvl = (v?: string) => LVL[String(v ?? "").toLowerCase()];
+  const lvl = (v?: string | null) => LVL[String(v ?? "").toLowerCase()];
   const quickWins = actions.filter((a) => lvl(a.effort) === 0 && (lvl(a.expected_impact) ?? 0) >= 1);
   const matrix = [2, 1, 0].map((imp) => [0, 1, 2].map((eff) => actions.filter((a) => lvl(a.expected_impact) === imp && lvl(a.effort) === eff)));
   const prio = { risk: 0, warn: 0, good: 0 };
@@ -286,6 +365,7 @@ export default function SkillLensDashboard({ result, resumeFilename, onNewAnalys
     ["profile", "Your profile"],
     ["career", "Career"],
     ["prompt", "Prompt"],
+    ...(comparison ? ([["comparison", "Comparison", 1]] as [string, string, number?][]) : []),
   ];
 
   const go = (id: string) => {
@@ -340,6 +420,8 @@ export default function SkillLensDashboard({ result, resumeFilename, onNewAnalys
           <span className="sx-bar__label">Analysis for</span>
           <span className="sx-file" title={resumeFilename ?? undefined}>{resumeFilename ?? "Uploaded resume"}</span>
           <button className="sx-btn" type="button" onClick={onNewAnalysis}>New analysis</button>
+          <button className="sx-btn" type="button" onClick={() => void deleteMyRecords()}>Delete my records</button>
+          {deleteNote && <span className="sx-file" title={deleteNote}>{deleteNote}</span>}
         </header>
 
         <nav className="sx-tabs" aria-label="Dashboard pages">
@@ -764,6 +846,50 @@ export default function SkillLensDashboard({ result, resumeFilename, onNewAnalys
           )}
 
           {/* ======================= PROMPT ======================= */}
+          {page === "comparison" && comparison && (() => {
+            const before = comparison as AnalysisResult & R;
+            const beforeScore = typeof before.scoring?.overall_score === "number" ? before.scoring.overall_score : null;
+            const afterScore = typeof score === "number" ? score : null;
+            const delta = beforeScore != null && afterScore != null ? afterScore - beforeScore : null;
+            const beforeMatched: string[] = before.skill_analysis?.matched_skills ?? [];
+            const newlyMatched = matched.filter((s) => !beforeMatched.includes(s));
+            const noLongerMatched = beforeMatched.filter((s) => !matched.includes(s));
+            const beforeMissing: string[] = before.skill_analysis?.missing_skills ?? [];
+            const closedGaps = missing.filter((s) => !beforeMissing.includes(s));
+            return (
+              <Page
+                title="Analysis comparison"
+                lede={jobTitle ? `How your resume moved between this analysis and the previous one for ${jobTitle}.` : "How your resume moved since the previous analysis."}
+                stats={delta != null ? [
+                  ["Before", Math.round(beforeScore!), beforeScore! >= 75 ? "good" : beforeScore! >= 50 ? "warn" : "risk"],
+                  ["After", Math.round(afterScore!), afterScore! >= 75 ? "good" : afterScore! >= 50 ? "warn" : "risk"],
+                  ["Change", `${delta >= 0 ? "+" : ""}${Math.round(delta)}`, delta >= 0 ? "good" : "risk"],
+                ] : undefined}
+              >
+                <div className="sx-two">
+                  <div className="sx-panel">
+                    <h3>Skills newly on the page</h3>
+                    {newlyMatched.length ? (
+                      <div className="sx-chips">{newlyMatched.map((s) => <span key={s} className="sx-chip">{s}</span>)}</div>
+                    ) : <p className="sx-none">No new matched skills since the previous analysis.</p>}
+                  </div>
+                  <div className="sx-panel">
+                    <h3>No longer matched</h3>
+                    {noLongerMatched.length ? (
+                      <div className="sx-chips">{noLongerMatched.map((s) => <span key={s} className="sx-chip risk">{s}</span>)}</div>
+                    ) : <p className="sx-none">Nothing lost since the previous analysis.</p>}
+                  </div>
+                </div>
+                {closedGaps.length > 0 && (
+                  <div className="sx-panel">
+                    <h3>Gaps closed</h3>
+                    <div className="sx-chips">{closedGaps.map((s) => <span key={s} className="sx-chip">{s}</span>)}</div>
+                  </div>
+                )}
+              </Page>
+            );
+          })()}
+
           {page === "prompt" && (
             <Page title="Improvement prompt" lede="Paste this into any AI chat to revise your resume around the gaps in this analysis.">
               {d.resume_improvement_prompt ? (

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 interface ZeroStatePageProps {
+  onNewAnalysis?: () => void;
   /** Send the user to the upload page. */
   onUpload: () => void;
   /** Optional: send the user back to the home page. */
@@ -9,7 +10,7 @@ interface ZeroStatePageProps {
 
 /* ============================ Scroll hooks ============================ */
 
-function useReveal(root: React.RefObject<HTMLElement>) {
+function useReveal(root: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const els = root.current?.querySelectorAll<HTMLElement>("[data-reveal]");
     if (!els) return;
@@ -28,7 +29,7 @@ function useReveal(root: React.RefObject<HTMLElement>) {
   }, [root]);
 }
 
-function useScrollFx(root: React.RefObject<HTMLElement>) {
+function useScrollFx(root: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     let raf = 0;
     const update = () => {

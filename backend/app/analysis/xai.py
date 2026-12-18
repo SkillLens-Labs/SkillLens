@@ -3,7 +3,8 @@ from __future__ import annotations
 from statistics import mean
 
 from backend.app.domain.gaps import SkillAnalysis, SkillGap
-from backend.app.domain.matching import MatchingResult
+from backend.app.analysis.shapley import ShapleyAttributionAnalyzer
+from backend.app.domain.matching import JobRequirement, MatchingResult
 from backend.app.domain.scoring import ScoringResult
 from backend.app.domain.xai import (
     EvidenceMapEntry,
@@ -29,6 +30,7 @@ class XAIAnalyzer:
         scoring: ScoringResult | None,
         skill_analysis: SkillAnalysis,
         matching: MatchingResult | None,
+        requirements: list[JobRequirement] | None = None,
         resume_skills=None,
         job_skills=None,
     ) -> XAIResult:
@@ -75,6 +77,14 @@ class XAIAnalyzer:
             skill_analysis=skill_analysis,
         )
 
+        shapley_attribution = None
+        if matching is not None and requirements:
+            shapley_attribution = ShapleyAttributionAnalyzer().attribute(
+                requirements=requirements,
+                matching=matching,
+                overall_score=scoring.overall_score if scoring else 0.0,
+            )
+
         return XAIResult(
             overall_explanation=overall_explanation,
             score_explanation=score_explanation,
@@ -84,6 +94,7 @@ class XAIAnalyzer:
             missing_skill_explanations=missing_explanations,
             partial_match_explanations=partial_explanations,
             evidence_map=evidence_map,
+            shapley_attribution=shapley_attribution,
             confidence=confidence,
         )
 

@@ -490,6 +490,36 @@ export default function SkillLensDashboard({
                 </div>
               </div>
 
+              {(d.xai as R | undefined)?.shapley_attribution && (
+                <div className="sx-panel">
+                  <h3>Why this score</h3>
+                  <p className="sx-none">
+                    Shapley attribution: each requirement&apos;s exact marginal
+                    contribution to the overall score, in points.
+                  </p>
+                  <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
+                    {((d.xai as R).shapley_attribution as R).attributions
+                      .filter((a: R) => Math.abs(Number(a.shapley_points)) >= 0.05)
+                      .sort((a: R, b: R) => Math.abs(Number(b.shapley_points)) - Math.abs(Number(a.shapley_points)))
+                      .slice(0, 10)
+                      .map((a: R) => {
+                        const pts = Number(a.shapley_points);
+                        return (
+                          <li key={a.requirement_id} style={{ display: "grid", gridTemplateColumns: "minmax(120px, 320px) 1fr 64px", gap: 10, alignItems: "center", fontWeight: 600, fontSize: 13 }}>
+                            <span style={{ overflowWrap: "anywhere" }}>{a.text ?? a.requirement_id}</span>
+                            <i style={{ display: "block", height: 16, border: "2px solid #000", borderRadius: 4, background: "#fff", overflow: "hidden" }}>
+                              <b style={{ display: "block", height: "100%", width: `${Math.min(100, Math.abs(pts) * 2)}%`, background: pts >= 0 ? "var(--mint)" : "var(--red)", borderRight: "2px solid #000" }} />
+                            </i>
+                            <em style={{ fontStyle: "normal", textAlign: "right", fontWeight: 700 }}>
+                              {pts >= 0 ? "+" : ""}{pts.toFixed(1)}
+                            </em>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </div>
+              )}
+
               <div className="sx-trio">
                 <div className="sx-panel">
                   <h3>Next three moves</h3>

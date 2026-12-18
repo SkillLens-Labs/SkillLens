@@ -424,6 +424,7 @@ class ConcreteAnalysisOrchestrator(AnalysisOrchestrator):
             scoring=scoring,
             skill_analysis=skill_analysis,
             matching=matching,
+            requirements=requirements,
             resume_skills=resume_profile.skills,
             job_skills=jd_build.skills,
         )

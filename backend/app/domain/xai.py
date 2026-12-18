@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from backend.app.domain.confidence import Confidence
@@ -39,4 +43,54 @@ class XAIResult(BaseModel):
 
     evidence_map: list[EvidenceMapEntry] = Field(default_factory=list)
 
+    # Exact Shapley attribution of the overall score to job
+    # requirements (see backend.app.analysis.shapley).
+    shapley_attribution: ShapleyAttribution | None = None
+
     confidence: Confidence | None = None
+
+
+class RequirementAttribution(BaseModel):
+    """Shapley attribution of the overall score to one requirement."""
+
+    requirement_id: str
+    text: str | None = None
+    dimension: str
+    requirement_type: str | None = None
+    category: str | None = None
+    status: str | None = None
+    status_value: float = Field(description="1.0 matched, 0.5 partial, 0.0 unmatched")
+    shapley_points: float = Field(
+        description="Marginal contribution to the overall score, in points (0-100)."
+    )
+
+
+class ShapleyAttribution(BaseModel):
+    """Exact or sampled Shapley attribution of the overall score."""
+
+    overall_score: float
+    baseline_score: float = Field(description="Score with every requirement unmatched.")
+    method: Literal["exact", "sampled"]
+    players: int
+    permutations: int | None = None
+    engine_version: str
+    efficiency_error: float = Field(
+        description="|sum(shapley) - (overall - baseline)|; ~0 by the efficiency axiom."
+    )
+    attributions: list[RequirementAttribution] = Field(default_factory=list)
+
+    def summary_lines(self) -> list[str]:
+        """Human-readable explanation lines, strongest contributions first."""
+        ordered = sorted(
+            self.attributions, key=lambda a: abs(a.shapley_points), reverse=True
+        )
+        lines = []
+        for a in ordered:
+            if abs(a.shapley_points) < 0.05:
+                continue
+            sign = "+" if a.shapley_points >= 0 else ""
+            lines.append(
+                f"{a.text or a.requirement_id}: {sign}{a.shapley_points:.1f} pts "
+                f"({a.status or 'unknown'})"
+            )
+        return lines

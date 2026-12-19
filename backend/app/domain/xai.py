@@ -51,6 +51,10 @@ class XAIResult(BaseModel):
     # (see backend.app.analysis.embedding_attribution).
     semantic_attribution: list[SemanticMatchAttribution] = Field(default_factory=list)
 
+    # Counterfactual re-scoring scenarios
+    # (see backend.app.analysis.counterfactual).
+    counterfactuals: CounterfactualResult | None = None
+
     confidence: Confidence | None = None
 
 
@@ -128,3 +132,26 @@ class PairContribution(BaseModel):
     job_word: str
     contribution: float
     share: float
+
+
+class CounterfactualScenario(BaseModel):
+    """Projected score under a hypothetical change to one requirement."""
+
+    requirement_id: str
+    text: str | None = None
+    dimension: str
+    scenario: str = Field(description="'add' (fully proven) or 'remove' (zeroed)")
+    current_status: str | None = None
+    current_status_value: float
+    counterfactual_status_value: float
+    current_score: float
+    counterfactual_score: float
+    score_delta: float
+
+
+class CounterfactualResult(BaseModel):
+    """Counterfactual re-scoring of the overall score."""
+
+    baseline_score: float
+    engine_version: str
+    scenarios: list[CounterfactualScenario] = Field(default_factory=list)

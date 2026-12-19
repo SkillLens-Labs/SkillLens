@@ -420,7 +420,7 @@ export default function ZeroStatePage({ onUpload, onHome }: ZeroStatePageProps) 
         /* ---------- Hero ---------- */
         .zs-hero {
           position: relative; display: grid; grid-template-columns: 1.1fr 0.9fr; align-items: center; gap: 56px;
-          max-width: 1240px; margin: 0 auto; padding: 160px 32px 100px; min-height: 92svh;
+          max-width: 1240px; margin: 0 auto; padding: 100px 32px 80px; min-height: 92svh;
         }
         .zs-h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(42px, 6.2vw, 86px); line-height: 1.02; letter-spacing: -0.02em; }
         .zs-line { display: block; overflow: hidden; padding: 2px 0 6px; }
@@ -540,7 +540,8 @@ export default function ZeroStatePage({ onUpload, onHome }: ZeroStatePageProps) 
         /* ---------- CTA + footer ---------- */
         .zs-cta-wrap { max-width: 1240px; margin: 0 auto; padding: 10px 32px 130px; }
         .zs-cta { display: grid; justify-items: start; gap: 8px; padding: 56px; background: var(--mint); border: var(--line); border-radius: 12px; box-shadow: 12px 12px 0 var(--ink); }
-        .zs-cta .zs-btn { margin-top: 26px; }
+        .zs-cta .zs-btn-ink { background: var(--sun);color: var(--ink);box-shadow: 5px 5px 0 var(--ink);}
+        .zs-cta .zs-btn-ink:hover { box-shadow: 8px 8px 0 var(--blue);}
         .zs-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 22px 32px; background: var(--ink); color: var(--paper); border-top: var(--line); font-weight: 600; font-size: 14.5px; }
         .zs-footer button { padding: 0; background: none; border: 0; border-bottom: 3px solid transparent; font: inherit; font-weight: 700; color: var(--sun); cursor: pointer; transition: border-color 0.1s ease; }
         .zs-footer button:hover { border-color: var(--sun); }

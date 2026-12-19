@@ -42,7 +42,8 @@ function useScrollFx(
       const y = window.scrollY;
       const max = document.documentElement.scrollHeight - window.innerHeight;
       root.current?.style.setProperty("--sy", String(Math.round(y)));
-      if (bar.current) bar.current.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
+      if (bar.current)
+        bar.current.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -61,7 +62,17 @@ function useScrollFx(
 /* ============================== Pieces ============================== */
 
 const Arrow: React.FC = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="3"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
     <line x1="5" y1="12" x2="19" y2="12" />
     <polyline points="12 5 19 12 12 19" />
   </svg>
@@ -70,13 +81,33 @@ const Arrow: React.FC = () => (
 const Spinner: React.FC<{ className?: string }> = ({ className }) => (
   <svg className={className} viewBox="0 0 120 120" aria-hidden="true">
     <defs>
-      <path id="hp-circle" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" />
+      <path
+        id="hp-circle"
+        d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0"
+      />
     </defs>
-    <circle cx="60" cy="60" r="58" fill="#ff8fc2" stroke="#000" strokeWidth="3" />
-    <text fontFamily="Archivo Black, Impact, sans-serif" fontSize="12.5" fill="#000" letterSpacing="1.2">
-      <textPath href="#hp-circle">Read it like a recruiter • Read it like a recruiter •</textPath>
+    <circle
+      cx="60"
+      cy="60"
+      r="58"
+      fill="#ff8fc2"
+      stroke="#000"
+      strokeWidth="3"
+    />
+    <text
+      fontFamily="Archivo Black, Impact, sans-serif"
+      fontSize="12.5"
+      fill="#000"
+      letterSpacing="1.2"
+    >
+      <textPath href="#hp-circle">
+        Read it like a recruiter • Read it like a recruiter •
+      </textPath>
     </text>
-    <path d="M60 42 L64 56 L78 60 L64 64 L60 78 L56 64 L42 60 L56 56 Z" fill="#000" />
+    <path
+      d="M60 42 L64 56 L78 60 L64 64 L60 78 L56 64 L42 60 L56 56 Z"
+      fill="#000"
+    />
   </svg>
 );
 
@@ -89,7 +120,10 @@ const marqueeItems = [
   "Plain answers",
 ];
 
-const Marquee: React.FC<{ reverse?: boolean; tone: "ink" | "blue" }> = ({ reverse, tone }) => (
+const Marquee: React.FC<{ reverse?: boolean; tone: "ink" | "blue" }> = ({
+  reverse,
+  tone,
+}) => (
   <div className={`hp-marquee hp-marquee-${tone}`} aria-hidden="true">
     <div className={`hp-marquee-track${reverse ? " is-reverse" : ""}`}>
       {[0, 1].map((k) => (
@@ -111,7 +145,9 @@ const Marquee: React.FC<{ reverse?: boolean; tone: "ink" | "blue" }> = ({ revers
 const SampleReport: React.FC = () => (
   <div className="hp-report">
     <div className="hp-report-bar">
-      <i /><i /><i />
+      <i />
+      <i />
+      <i />
       <span>sample-report</span>
     </div>
     <div className="hp-report-body">
@@ -119,7 +155,9 @@ const SampleReport: React.FC = () => (
         <b>Fit for this job</b>
         <span className="hp-score">82%</span>
       </div>
-      <div className="hp-meter"><span /></div>
+      <div className="hp-meter">
+        <span />
+      </div>
 
       <div className="hp-report-group">
         <p>Matched</p>
@@ -148,7 +186,16 @@ const SampleReport: React.FC = () => (
 const StepArt1: React.FC = () => (
   <div className="hp-art hp-art-drop">
     <div className="hp-art-drop-box">
-      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+      <svg
+        width="30"
+        height="30"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
         <polyline points="17 8 12 3 7 8" />
         <line x1="12" y1="3" x2="12" y2="15" />
@@ -224,31 +271,80 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
         <div className="hp-shape hp-shape-square" aria-hidden="true" />
 
         <div className="hp-hero-copy">
-          <div className="hp-eyebrow hp-load" style={{ ["--d" as any]: "300ms" }}>
+          <div
+            className="hp-eyebrow hp-load"
+            style={{ ["--d" as any]: "300ms" }}
+          >
             <span className="hp-eyebrow-dot" />
             RESUME INTELLIGENCE, MADE CLEAR
           </div>
           <h1 className="hp-h1">
-            <span className="hp-line"><span style={{ ["--d" as any]: "0ms" }}>Know exactly</span></span>
-            <span className="hp-line"><span className="hp-mark" style={{ ["--d" as any]: "120ms" }}>why your resume</span></span>
-            <span className="hp-line"><span style={{ ["--d" as any]: "240ms" }}>gets skipped.</span></span>
+            <span className="hp-line">
+              <span style={{ ["--d" as any]: "0ms" }}>Know exactly</span>
+            </span>
+            <span className="hp-line">
+             <span className="hp-line">
+  <span className="hp-mark" style={{ ["--d" as any]: "120ms" }}>
+    why your{" "}
+    <span
+      style={{
+        color: "var(--red)",
+        WebkitTextStroke: "2px var(--ink)",
+      }}
+    >
+      resume
+    </span>
+  </span>
+</span>
+            </span>
+            <span className="hp-line">
+              <span style={{ ["--d" as any]: "240ms" }}>
+  gets{" "}
+  <span
+    style={{
+      color: "var(--mint)",
+      WebkitTextStroke: "2px var(--ink)",
+    }}
+  >
+    skipped.
+  </span>
+</span>
+            </span>
           </h1>
           <p className="hp-lead hp-load" style={{ ["--d" as any]: "520ms" }}>
-            Upload your resume and a job description. SkillLens shows the skills you match, the ones you are missing and what to fix first.
+            Upload your resume and a job description. SkillLens shows the skills
+            you match, the ones you are missing and what to fix first.
           </p>
-          <div className="hp-cta-row hp-load" style={{ ["--d" as any]: "660ms" }}>
-            <button type="button" className="hp-btn hp-btn-blue" onClick={onGetStarted}>
+          <div
+            className="hp-cta-row hp-load"
+            style={{ ["--d" as any]: "660ms" }}
+          >
+            <button
+              type="button"
+              className="hp-btn hp-btn-blue"
+              onClick={onGetStarted}
+            >
               Analyze my resume <Arrow />
             </button>
-            <a className="hp-btn hp-btn-white" href="#how">See how it works</a>
+            <a className="hp-btn hp-btn-white" href="#how">
+              See how it works
+            </a>
           </div>
-          <a className="hp-scroll-cue hp-load" style={{ ["--d" as any]: "820ms" }} href="#how" aria-label="Scroll to see how SkillLens works">
+          <a
+            className="hp-scroll-cue hp-load"
+            style={{ ["--d" as any]: "820ms" }}
+            href="#how"
+            aria-label="Scroll to see how SkillLens works"
+          >
             <span className="hp-scroll-cue-line" />
             <span>SCROLL TO EXPLORE</span>
           </a>
         </div>
 
-        <div className="hp-hero-art hp-load hp-load-pop" style={{ ["--d" as any]: "400ms" }}>
+        <div
+          className="hp-hero-art hp-load hp-load-pop"
+          style={{ ["--d" as any]: "400ms" }}
+        >
           <div className="hp-float">
             <SampleReport />
           </div>
@@ -262,7 +358,9 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
       <section className="hp-section hp-how" id="how">
         <div className="hp-section-head" data-reveal>
           <h2 className="hp-h2">How it works</h2>
-          <p className="hp-sub">Three steps. Most people finish in under a minute.</p>
+          <p className="hp-sub">
+            Three steps. Most people finish in under a minute.
+          </p>
         </div>
 
         <div className="hp-stack">
@@ -293,21 +391,42 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
         <div className="hp-about-left" data-reveal="left">
           <h2 className="hp-h2">About us</h2>
           <p className="hp-about-p">
-            Most resume tools hand you a score and walk away. We think a score is only useful if it tells you what to change.
+            Most resume tools hand you a score and walk away. We think a score
+            is only useful if it tells you what to change.
           </p>
           <p className="hp-about-p">
-            SkillLens compares your resume with the job in front of you and explains the gaps in plain language, so your next edit is obvious.
+            SkillLens compares your resume with the job in front of you and
+            explains the gaps in plain language, so your next edit is obvious.
           </p>
-          <button type="button" className="hp-btn hp-btn-ink" onClick={onGetStarted}>
+          <button
+            type="button"
+            className="hp-btn hp-btn-ink"
+            onClick={onGetStarted}
+          >
             Try it on your resume <Arrow />
           </button>
         </div>
 
         <div className="hp-about-right">
           {[
-            { t: "Specific over vague", b: "Every finding points at a skill, a line or a gap. No generic advice.", c: "sun", r: "-1.5deg" },
-            { t: "Gaps come with next steps", b: "Knowing what is missing is half of it. We also suggest what to add.", c: "pink", r: "1.2deg" },
-            { t: "One job at a time", b: "Your resume is judged against the role you are applying for, not an average.", c: "mint", r: "-0.8deg" },
+            {
+              t: "Specific over vague",
+              b: "Every finding points at a skill, a line or a gap. No generic advice.",
+              c: "sun",
+              r: "-1.5deg",
+            },
+            {
+              t: "Gaps come with next steps",
+              b: "Knowing what is missing is half of it. We also suggest what to add.",
+              c: "pink",
+              r: "1.2deg",
+            },
+            {
+              t: "One job at a time",
+              b: "Your resume is judged against the role you are applying for, not an average.",
+              c: "mint",
+              r: "-0.8deg",
+            },
           ].map((p, i) => (
             <div
               key={p.t}
@@ -326,8 +445,14 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
       <section className="hp-cta-wrap">
         <div className="hp-cta" data-reveal="pop">
           <h2 className="hp-h2">Ready to see your gaps?</h2>
-          <p className="hp-sub">Upload a resume and get your first report in seconds.</p>
-          <button type="button" className="hp-btn hp-btn-ink hp-btn-lg" onClick={onGetStarted}>
+          <p className="hp-sub">
+            Upload a resume and get your first report in seconds.
+          </p>
+          <button
+            type="button"
+            className="hp-btn hp-btn-ink hp-btn-lg"
+            onClick={onGetStarted}
+          >
             Analyze my resume <Arrow />
           </button>
         </div>
@@ -341,7 +466,9 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
               <span className="hp-logo-mark">S</span>
               SkillLens
             </a>
-            <p>Resume and job description analysis that tells you what to fix.</p>
+            <p>
+              Resume and job description analysis that tells you what to fix.
+            </p>
           </div>
           <div className="hp-footer-col">
             <h4>Explore</h4>
@@ -350,18 +477,24 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
           </div>
           <div className="hp-footer-col">
             <h4>Get started</h4>
-            <button type="button" onClick={onGetStarted}>Analyze my resume</button>
+            <button type="button" onClick={onGetStarted}>
+              Analyze my resume
+            </button>
             <a href="#top">Back to top</a>
           </div>
         </div>
-        <div className="hp-wordmark" aria-hidden="true">SkillLens</div>
+        <div className="hp-wordmark" aria-hidden="true">
+          SkillLens
+        </div>
         <div className="hp-footer-bottom">
-          <span>© {new Date().getFullYear()} SkillLens. All rights reserved.</span>
+          <span>
+            © {new Date().getFullYear()} SkillLens. All rights reserved.
+          </span>
         </div>
       </footer>
 
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Archivo+Black&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Archivo+Black&display=swap');
 
         html { scroll-behavior: smooth; scroll-padding-top: 96px; }
         html, body { margin: 0; padding: 0; height: auto; overflow-x: hidden; overflow-y: auto; }
@@ -394,7 +527,7 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
         /* ---------- Buttons ---------- */
         .hp-btn {
           display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-          padding: 14px 26px; font-family: inherit; font-weight: 700; font-size: 16px; color: var(--ink);
+          padding: 14px 26px; font-family: inherit; font-weight: 700; font-size: 16px; color: var(--paper);
           background: var(--paper); border: var(--line); border-radius: 6px; box-shadow: 5px 5px 0 var(--ink);
           cursor: pointer; transition: transform 0.08s ease, box-shadow 0.08s ease; white-space: nowrap;
         }
@@ -429,7 +562,7 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
           /* Reserve room for the fixed header plus a small gap so nothing
              tucks under the nav (eyebrow / first headline line). */
           padding:
-            calc(var(--header-offset) + 16px)
+            calc(var(--header-offset))
             clamp(20px, 4vh, 48px)
             clamp(24px, 4vh, 56px);
           scroll-margin-top: calc(var(--header-offset) + 16px);
@@ -437,9 +570,20 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
         .hp-h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(38px, 5.4vw, 82px); line-height: 1.02; letter-spacing: -0.02em; }
         .hp-line { display: block; overflow: hidden; padding: 2px 0 6px; }
         .hp-line > span { display: inline-block; transform: translateY(110%); animation: hp-rise 0.8s cubic-bezier(0.2, 0.9, 0.25, 1) forwards; animation-delay: var(--d, 0ms); }
-        .hp-mark { background: var(--paper); border: var(--line); padding: 0 14px; box-shadow: 8px 8px 0 var(--ink); margin: 6px 0 8px; }
-        .hp-lead { max-width: 52ch; margin: 22px 0 0; font-size: 18px; line-height: 1.5; font-weight: 600; }
-        .hp-cta-row { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 26px; }
+        .hp-mark { background: var(--paper); border: var(--line); padding: 0 14px; box-shadow: 8px 8px 0 var(--ink); margin: 6px 0 8px;}
+        .hp-lead {
+  max-width: 52ch;
+  margin: 22px 0 0;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 900;
+  font-stretch: 125%;
+  color: var(--ink);
+  -webkit-text-stroke: 1.2px var(--paper);
+  paint-order: stroke fill;
+}
+
+        .hp-cta-row { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 15px; }
         .hp-load { opacity: 0; transform: translateY(24px); animation: hp-in 0.7s ease forwards; animation-delay: var(--d, 0ms); }
         .hp-load-pop { transform: translateY(40px) rotate(4deg) scale(0.92); animation-name: hp-pop; }
         @keyframes hp-rise { to { transform: translateY(0); } }
@@ -666,7 +810,7 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
           display: inline-flex;
           align-items: center;
           gap: 12px;
-          margin-top: 32px;
+          margin-top: 25px;
           font-size: 10px;
           font-weight: 800;
           letter-spacing: .16em;
@@ -879,6 +1023,26 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
           .hp-shape-star, .hp-shape-circle, .hp-shape-square { animation: none !important; }
           .hp-report, .hp-btn, .hp-tile, .hp-step, .hp-art,
           .hp-about-left, .hp-cta, .hp-mark { transform: none !important; }
+        }
+
+        /* ---------- Contextual button overrides ---------- */
+
+        /* About us button (sits on a white card) */
+        .hp-about-left .hp-btn-ink {
+          background: var(--sun);
+          color: var(--ink);
+        }
+        .hp-about-left .hp-btn-ink:hover {
+          box-shadow: 8px 8px 0 var(--blue);
+        }
+
+        /* "Ready to see your gaps?" button (sits on the pink card) */
+        .hp-cta .hp-btn-ink {
+          background: var(--mint);
+          color: var(--ink);
+        }
+        .hp-cta .hp-btn-ink:hover {
+          box-shadow: 10px 10px 0 var(--blue);
         }
 
       `}</style>

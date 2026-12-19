@@ -742,8 +742,20 @@ export default function UploadPage({ onAnalysisComplete }: UploadPageProps) {
         .nb-btn:hover:not(:disabled) { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); }
         .nb-btn:active:not(:disabled) { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--ink); }
         .nb-btn:disabled { cursor: not-allowed; box-shadow: none; background: #e4e4e4; color: #6b6b6b; border-style: dashed; }
-        .nb-btn-dark { margin-top: 14px; padding: 9px 22px; font-size: 14px; background: var(--ink); color: var(--paper); }
-        .nb-btn-dark:hover:not(:disabled) { background: var(--ink); }
+        .nb-btn-dark {
+  margin-top: 14px;
+  padding: 9px 22px;
+  font-size: 14px;
+  background: var(--blue);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+        .nb-btn-dark:hover:not(:disabled) {
+  background: var(--blue);
+  color: var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
         .nb-btn-icon { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 3px 3px 0 var(--ink); }
         .nb-btn-icon svg { transition: transform 0.2s ease; }
         .nb-btn-icon:hover:not(:disabled) { background: var(--red); }
@@ -856,26 +868,32 @@ export default function UploadPage({ onAnalysisComplete }: UploadPageProps) {
         .nb-or { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
         .nb-or-line { flex: 1; height: 3px; background: var(--ink); }
         .nb-or-text { font-weight: 700; font-size: 13px; }
-        .nb-textarea {
-          width: 100%;
-          flex: 1 1 auto;
-          min-height: 80px;
-          resize: none;
-          padding: 12px 14px;
-          font-family: inherit;
-          font-size: 14px;
-          font-weight: 500;
-          line-height: 1.5;
-          color: var(--ink);
-          background: var(--paper);
-          border: var(--line);
-          border-radius: 6px;
-          outline: none;
-          transition: box-shadow 0.1s ease, transform 0.1s ease;
-        }
-        .nb-textarea:hover:not(:focus) { background: #fff7cf; }
-        .nb-textarea::placeholder { color: #6b6b6b; }
-        .nb-textarea:focus { box-shadow: 5px 5px 0 var(--blue), 5px 5px 0 3px var(--ink); transform: translate(-2px, -2px); }
+.nb-textarea {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 80px;
+  resize: none;
+  padding: 12px 14px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 6px;
+  outline: none;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.nb-textarea:hover:not(:focus) { background: #fff7cf; }
+.nb-textarea::placeholder { color: #6b6b6b; }
+.nb-textarea:focus {
+  background: #dbe3ff;          /* very light blue */
+  border-color: var(--ink);     /* keep single border, no double ring */
+  box-shadow: none;             /* removes the double-border shadow */
+  outline: none;                /* removes the browser focus ring */
+  transform: none;
+}
 
         /* ---------- Action bar ---------- */
         .analysis-action-wrap { position: relative; z-index: 10; flex: 0 0 auto; padding: 10px 0 22px; }

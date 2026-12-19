@@ -596,6 +596,30 @@ export default function SkillLensDashboard({
                           {w.req && <div><dt>What the job asks for</dt><dd>{w.req}</dd></div>}
                           {w.cat && <div><dt>Category</dt><dd>{pretty(w.cat)}</dd></div>}
                           <div className="wide"><dt>Why it landed here</dt><dd>{w.text}</dd></div>
+                          {(() => {
+                            const attr = ((d.xai as R | undefined)?.semantic_attribution as R[] | undefined)?.find(
+                              (a) => a.resume_name?.toLowerCase() === s.toLowerCase() || a.job_name?.toLowerCase() === s.toLowerCase(),
+                            );
+                            if (!attr) return null;
+                            return (
+                              <div className="wide">
+                                <dt>What the model matched on</dt>
+                                <dd>
+                                  <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                                    {attr.pairs
+                                      .filter((x: R) => Math.abs(Number(x.share)) >= 0.05)
+                                      .sort((a: R, b: R) => Math.abs(Number(b.share)) - Math.abs(Number(a.share)))
+                                      .slice(0, 4)
+                                      .map((x: R, i: number) => (
+                                        <li key={i}>
+                                          &apos;{x.resume_word}&apos; &times; &apos;{x.job_word}&apos;: {(Number(x.share) * 100).toFixed(0)}% of the similarity
+                                        </li>
+                                      ))}
+                                  </ul>
+                                </dd>
+                              </div>
+                            );
+                          })()}
                         </dl>
                         <Ev items={w.ev} />
                       </div>
@@ -674,6 +698,26 @@ export default function SkillLensDashboard({
                     <div className="sx-panel sx-wins">
                       <h3>Quick wins</h3>
                       <ul>{quickWins.slice(0, 4).map((a, i) => <li key={a.recommendation_id ?? i}>{a.title}</li>)}</ul>
+                    </div>
+                  )}
+{(d.xai as R | undefined)?.counterfactuals && (
+                    <div className="sx-panel">
+                      <h3>What would move your score</h3>
+                      <p className="sx-none">Counterfactual re-scoring: the projected score if each requirement were fully proven.</p>
+                      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+                        {(((d.xai as R).counterfactuals as R).scenarios as R[])
+                          .filter((s: R) => s.scenario === "add" && Number(s.score_delta) > 0)
+                          .slice(0, 6)
+                          .map((s: R) => (
+                            <li key={s.requirement_id} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "baseline", fontWeight: 600, fontSize: 13 }}>
+                              <b style={{ fontFamily: "var(--d)", fontWeight: 400, fontSize: 15 }}>{s.text ?? s.requirement_id}</b>
+                              <span>
+                                {Number(s.current_score).toFixed(1)} → {Number(s.counterfactual_score).toFixed(1)}
+                                <em style={{ fontStyle: "normal", color: "#1f2bd1", fontWeight: 700 }}> (+{Number(s.score_delta).toFixed(1)})</em>
+                              </span>
+                            </li>
+                          ))}
+                      </ul>
                     </div>
                   )}
                   <div className="sx-panel">

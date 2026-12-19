@@ -137,16 +137,16 @@ export default function AppLayout({
         }
 
         /* Shared glass x brutalist surface */
-        .sl-brand-capsule,
-        .sl-nav-capsule {
-          background: rgba(255, 255, 255, 0.58);
-          backdrop-filter: blur(16px) saturate(170%);
-          -webkit-backdrop-filter: blur(16px) saturate(170%);
-          border: var(--line);
-          border-radius: 10px;
-          box-shadow: 5px 5px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.75);
-          animation: sl-drop 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
-        }
+.sl-brand-capsule,
+.sl-nav-capsule {
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(16px) saturate(170%);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  border: var(--line);
+  border-radius: 10px;
+  box-shadow: 5px 5px 0 var(--ink);
+  animation: sl-drop 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+}
         @keyframes sl-drop {
           from { opacity: 0; transform: translateY(-34px) rotate(-1.5deg); }
           to { opacity: 1; transform: none; }
@@ -165,8 +165,8 @@ export default function AppLayout({
           animation-delay: 0.05s;
           transition: transform 0.12s ease, box-shadow 0.12s ease;
         }
-        .sl-brand-capsule:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.75); }
-        .sl-brand-capsule:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.75); }
+        .sl-brand-capsule:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--ink); }
+        .sl-brand-capsule:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--ink); }
 
         .sl-logo-tile {
           width: 36px; height: 36px;
@@ -187,7 +187,7 @@ export default function AppLayout({
         .sl-brand-name { font-family: var(--display); font-size: 17px; line-height: 1.1; letter-spacing: -0.01em; }
         .sl-brand-tagline {
           display: block;
-          max-height: 16px;
+          max-height: 20px;
           overflow: hidden;
           font-size: 10.5px;
           font-weight: 700;

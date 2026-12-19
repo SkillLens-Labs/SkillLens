@@ -5,6 +5,7 @@ from statistics import mean
 from backend.app.domain.gaps import SkillAnalysis, SkillGap
 from backend.app.analysis.shapley import ShapleyAttributionAnalyzer
 from backend.app.analysis.embedding_attribution import EmbeddingAttributionAnalyzer
+from backend.app.analysis.counterfactual import CounterfactualAnalyzer
 from backend.app.domain.matching import JobRequirement, MatchingResult
 from backend.app.domain.scoring import ScoringResult
 from backend.app.domain.xai import (
@@ -88,6 +89,13 @@ class XAIAnalyzer:
 
         semantic_attribution = self._semantic_attribution(matching=matching)
 
+        counterfactuals = None
+        if matching is not None and requirements:
+            counterfactuals = CounterfactualAnalyzer().analyze(
+                requirements=requirements,
+                matching=matching,
+            )
+
         return XAIResult(
             overall_explanation=overall_explanation,
             score_explanation=score_explanation,
@@ -99,6 +107,7 @@ class XAIAnalyzer:
             evidence_map=evidence_map,
             shapley_attribution=shapley_attribution,
             semantic_attribution=semantic_attribution,
+            counterfactuals=counterfactuals,
             confidence=confidence,
         )
 

@@ -1,3 +1,4 @@
+from backend.app.analysis.skill_matcher import SkillMatcher
 from backend.app.domain.xai import (  # noqa: F401
     PairContribution,
     SemanticMatchAttribution,

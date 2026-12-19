@@ -117,3 +117,22 @@ def test_empty_names_return_none() -> None:
         resume_name="",
         job_name="x",
     ) is None
+
+
+def test_encoder_warm_guard_recovers_after_load() -> None:
+    """Regression: a missing SkillMatcher import made the guard silently
+    return False, zeroing all live attributions. The warm path must work."""
+    from backend.app.analysis.skill_matcher import SkillMatcher
+
+    SkillMatcher._get_encoder("all-MiniLM-L6-v2")  # loads real encoder
+    assert EmbeddingAttributionAnalyzer.encoder_is_warm() is True
+
+    live = EmbeddingAttributionAnalyzer().attribute(
+        resume_skill_id="r",
+        job_skill_id="j",
+        resume_name="pytorch models",
+        job_name="deep learning",
+        similarity=0.7,
+    )
+    assert live is not None
+    assert live.pairs

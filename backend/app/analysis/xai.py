@@ -4,6 +4,7 @@ from statistics import mean
 
 from backend.app.domain.gaps import SkillAnalysis, SkillGap
 from backend.app.analysis.shapley import ShapleyAttributionAnalyzer
+from backend.app.analysis.embedding_attribution import EmbeddingAttributionAnalyzer
 from backend.app.domain.matching import JobRequirement, MatchingResult
 from backend.app.domain.scoring import ScoringResult
 from backend.app.domain.xai import (
@@ -85,6 +86,8 @@ class XAIAnalyzer:
                 overall_score=scoring.overall_score if scoring else 0.0,
             )
 
+        semantic_attribution = self._semantic_attribution(matching=matching)
+
         return XAIResult(
             overall_explanation=overall_explanation,
             score_explanation=score_explanation,
@@ -95,6 +98,7 @@ class XAIAnalyzer:
             partial_match_explanations=partial_explanations,
             evidence_map=evidence_map,
             shapley_attribution=shapley_attribution,
+            semantic_attribution=semantic_attribution,
             confidence=confidence,
         )
 
@@ -403,3 +407,32 @@ class XAIAnalyzer:
                 "values; similarity is not used as confidence."
             ),
         )
+
+    @staticmethod
+    def _semantic_attribution(*, matching) -> list:
+        """Word-level attribution for semantic matches.
+
+        Runs only when the shared encoder is already warm, so the XAI
+        layer never triggers a model load on its own.
+        """
+        if matching is None:
+            return []
+        if not EmbeddingAttributionAnalyzer.encoder_is_warm():
+            return []
+        analyzer = EmbeddingAttributionAnalyzer()
+        results = []
+        for match in matching.skill_matches:
+            if match.relationship.value not in {"strong_semantic", "partial", "related"}:
+                continue
+            attribution = analyzer.attribute(
+                resume_skill_id=match.resume_skill_id,
+                job_skill_id=match.job_skill_id,
+                resume_name=match.resume_skill_name or match.resume_skill_id,
+                job_name=match.job_skill_name or match.job_skill_id,
+                similarity=match.similarity,
+            )
+            if attribution is not None:
+                results.append(attribution)
+            if len(results) >= 40:
+                break
+        return results

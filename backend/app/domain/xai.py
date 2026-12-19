@@ -47,6 +47,10 @@ class XAIResult(BaseModel):
     # requirements (see backend.app.analysis.shapley).
     shapley_attribution: ShapleyAttribution | None = None
 
+    # Word-level decomposition of semantic skill matches
+    # (see backend.app.analysis.embedding_attribution).
+    semantic_attribution: list[SemanticMatchAttribution] = Field(default_factory=list)
+
     confidence: Confidence | None = None
 
 
@@ -94,3 +98,33 @@ class ShapleyAttribution(BaseModel):
                 f"({a.status or 'unknown'})"
             )
         return lines
+
+
+class SemanticMatchAttribution(BaseModel):
+    """Word-level decomposition of one semantic skill match."""
+
+    resume_skill_id: str
+    job_skill_id: str
+    resume_name: str
+    job_name: str
+    similarity: float
+    model_name: str
+    engine_version: str
+    resume_word_shares: dict[str, float] = Field(default_factory=dict)
+    job_word_shares: dict[str, float] = Field(default_factory=dict)
+    pairs: list[PairContribution] = Field(default_factory=list)
+
+    def summary_lines(self) -> list[str]:
+        ordered = sorted(self.pairs, key=lambda x: abs(x.share), reverse=True)
+        return [
+            f"'{x.resume_word}' x '{x.job_word}': "
+            f"{'+' if x.share >= 0 else ''}{x.share * 100:.0f}% of the similarity"
+            for x in ordered[:5]
+        ]
+
+
+class PairContribution(BaseModel):
+    resume_word: str
+    job_word: str
+    contribution: float
+    share: float

@@ -108,18 +108,31 @@ export default function AppLayout({
            HEADER: blurred strip + glass capsules
         ============================== */
 
-        .sl-header {
-          position: fixed;
-          top: 0; left: 0; right: 0;
-          z-index: 1000;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 18px;
-          padding: 8px max(20px, 2.4%) 14px;
-          transition: padding 0.25s ease;
-        }
-        .sl-header.is-stuck { padding-top: 6px; padding-bottom: 12px; }
+.sl-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 8px max(20px, 2.4%);
+  transition: padding 0.25s ease;
+}
+
+.sl-brand-capsule,
+.sl-nav-capsule {
+  height: 52px;
+  min-height: 52px;
+  box-sizing: border-box;
+  align-self: center;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+        .sl-header.is-stuck { padding-top: 6px; padding-bottom: 6px; }
 
         /* The blurred background strip. It lives on a pseudo-element so the
            fade-out mask never touches the capsules sitting on top of it. */
@@ -152,6 +165,10 @@ export default function AppLayout({
           to { opacity: 1; transform: none; }
         }
 
+.sl-header.is-stuck .sl-brand-capsule,
+.sl-header.is-stuck .sl-nav-capsule {
+  transform: translateY(3px);
+}
         /* ---------- Brand ---------- */
         .sl-brand-capsule {
           display: flex;

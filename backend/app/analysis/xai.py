@@ -85,6 +85,7 @@ class XAIAnalyzer:
                 requirements=requirements,
                 matching=matching,
                 overall_score=scoring.overall_score if scoring else 0.0,
+                scoring=scoring,
             )
 
         semantic_attribution = self._semantic_attribution(matching=matching)
@@ -94,6 +95,7 @@ class XAIAnalyzer:
             counterfactuals = CounterfactualAnalyzer().analyze(
                 requirements=requirements,
                 matching=matching,
+                scoring=scoring,
             )
 
         return XAIResult(

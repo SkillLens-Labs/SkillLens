@@ -215,8 +215,17 @@ export default function ZeroStatePage({ onUpload, onHome }: ZeroStatePageProps) 
 
         <div className="zs-hero-copy">
           <h1 className="zs-h1">
-            <span className="zs-line"><span style={{ ["--d" as any]: "0ms" }}>Nothing here</span></span>
-            <span className="zs-line"><span className="zs-mark" style={{ ["--d" as any]: "120ms" }}>yet. Let's fix that.</span></span>
+            <span className="zs-line"><span style={{ ["--d" as any]: "0ms" }}>Nothing here Yet.</span></span>
+            <span className="zs-line">
+  <span
+    className="zs-mark"
+    style={{ ["--d" as any]: "120ms" }}
+  >
+    <span style={{ color: "var(--blue)", WebkitTextStroke: "1px var(--ink)" }}>Let's</span>{" "}
+    <span style={{ color: "var(--pink)", WebkitTextStroke: "1px var(--ink)" }}>fix</span>{" "}
+    <span style={{ color: "var(--sun)", WebkitTextStroke: "1px var(--ink)" }}>that.</span>
+  </span>
+</span>
           </h1>
           <p className="zs-lead zs-load" style={{ ["--d" as any]: "420ms" }}>
             Your dashboard fills up after your first analysis. Upload a resume and the results will show up here.
@@ -377,7 +386,7 @@ export default function ZeroStatePage({ onUpload, onHome }: ZeroStatePageProps) 
       </footer>
 
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Archivo+Black&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Archivo+Black&display=swap');
 
         html { scroll-behavior: smooth; }
         html, body { margin: 0; padding: 0; height: auto; overflow-x: hidden; overflow-y: auto; }
@@ -426,7 +435,17 @@ export default function ZeroStatePage({ onUpload, onHome }: ZeroStatePageProps) 
         .zs-line { display: block; overflow: hidden; padding: 2px 0 6px; }
         .zs-line > span { display: inline-block; transform: translateY(110%); animation: zs-rise 0.8s cubic-bezier(0.2, 0.9, 0.25, 1) forwards; animation-delay: var(--d, 0ms); }
         .zs-mark { background: var(--paper); border: var(--line); padding: 0 14px; box-shadow: 8px 8px 0 var(--ink); margin: 6px 0 8px; }
-        .zs-lead { max-width: 50ch; margin: 30px 0 0; font-size: 20px; line-height: 1.5; font-weight: 600; }
+        .zs-lead {
+  max-width: 52ch;
+  margin: 18px 0 8px;
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 900;
+  font-stretch: 125%;
+  color: var(--ink);
+  -webkit-text-stroke: 1.2px var(--paper);
+  paint-order: stroke fill;
+}
         .zs-cta-row { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 34px; }
         .zs-load { opacity: 0; transform: translateY(24px); animation: zs-in 0.7s ease forwards; animation-delay: var(--d, 0ms); }
         .zs-load-pop { transform: translateY(40px) rotate(4deg) scale(0.92); }

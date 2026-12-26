@@ -1,5 +1,6 @@
 type Page = "home" | "input" | "dashboard";
 import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 
 interface HomePageProps {
   onNavigate?: (nextPage: Page) => void;
@@ -31,33 +32,64 @@ function useReveal(root: React.RefObject<HTMLElement | null>) {
 }
 
 /** Feeds scroll position to CSS (--sy) and the progress bar. Nav removed (AppLayout owns the header). */
+
 function useScrollFx(
   root: React.RefObject<HTMLElement | null>,
-  bar: React.RefObject<HTMLElement | null>,
+  bar: React.RefObject<HTMLElement | null>
 ) {
   useEffect(() => {
     let raf = 0;
+
     const update = () => {
       raf = 0;
-      const y = window.scrollY;
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      root.current?.style.setProperty("--sy", String(Math.round(y)));
-      if (bar.current)
-        bar.current.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
+
+      const scrollTop = window.scrollY;
+
+      const scrollHeight =
+        document.documentElement.scrollHeight -
+        window.innerHeight;
+
+      const progress =
+        scrollHeight > 0
+          ? Math.min(1, Math.max(0, scrollTop / scrollHeight))
+          : 0;
+
+      root.current?.style.setProperty(
+        "--sy",
+        String(Math.round(scrollTop))
+      );
+
+      if (bar.current) {
+        bar.current.style.transform =
+          `scaleX(${progress})`;
+      }
     };
+
     const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
+      if (!raf) {
+        raf = requestAnimationFrame(update);
+      }
     };
+
     update();
-    window.addEventListener("scroll", onScroll, { passive: true });
+
+    window.addEventListener("scroll", onScroll, {
+      passive: true,
+    });
+
     window.addEventListener("resize", onScroll);
+
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
-      if (raf) cancelAnimationFrame(raf);
+
+      if (raf) {
+        cancelAnimationFrame(raf);
+      }
     };
   }, [root, bar]);
 }
+
 
 /* ============================== Pieces ============================== */
 
@@ -258,11 +290,17 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
   useReveal(rootRef);
   useScrollFx(rootRef, barRef);
 
-  return (
+return (
+  <>
+    {typeof document !== "undefined" &&
+      createPortal(
+        <div className="hp-progress" aria-hidden="true">
+          <div ref={barRef} />
+        </div>,
+        document.body
+      )}
+
     <div className="hp" ref={rootRef}>
-      <div className="hp-progress" aria-hidden="true">
-        <div ref={barRef} />
-      </div>
 
       {/* ------------------------------ Hero ------------------------------ */}
       <header className="hp-hero" id="top">
@@ -288,8 +326,8 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
     why your{" "}
     <span
       style={{
-        color: "var(--red)",
-        WebkitTextStroke: "2px var(--ink)",
+        color: "var(--blue)",
+        WebkitTextStroke: "1px var(--ink)",
       }}
     >
       resume
@@ -302,8 +340,8 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
   gets{" "}
   <span
     style={{
-      color: "var(--mint)",
-      WebkitTextStroke: "2px var(--ink)",
+      color: "var(--pink)",
+      WebkitTextStroke: "1px var(--ink)",
     }}
   >
     skipped.
@@ -521,8 +559,40 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
         .hp :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 6px var(--paper); }
 
         /* ---------- Scroll progress ---------- */
-        .hp-progress { position: fixed; top: 0; left: 0; right: 0; height: 8px; z-index: 100; background: var(--paper); border-bottom: 3px solid var(--ink); }
-        .hp-progress > div { height: 100%; background: var(--pink); transform-origin: left; transform: scaleX(0); border-right: 3px solid var(--ink); }
+
+/* ---------- Scroll progress bar ---------- */
+
+.hp-progress {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 3px !important;
+
+  z-index: 999999 !important;
+
+  background: #ffffff;
+  border-bottom: 3px solid #000000;
+
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hp-progress > div {
+  display: block;
+  width: 100%;
+  height: 100%;
+
+  background: #ff8fc2;
+
+  transform-origin: left center;
+  transform: scaleX(0);
+
+  border-right: 3px solid #000000;
+
+  transition: transform 0.05s linear;
+  will-change: transform;
+}
 
         /* ---------- Buttons ---------- */
         .hp-btn {
@@ -567,13 +637,40 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
             clamp(24px, 4vh, 56px);
           scroll-margin-top: calc(var(--header-offset) + 16px);
         }
-        .hp-h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(38px, 5.4vw, 82px); line-height: 1.02; letter-spacing: -0.02em; }
-        .hp-line { display: block; overflow: hidden; padding: 2px 0 6px; }
-        .hp-line > span { display: inline-block; transform: translateY(110%); animation: hp-rise 0.8s cubic-bezier(0.2, 0.9, 0.25, 1) forwards; animation-delay: var(--d, 0ms); }
-        .hp-mark { background: var(--paper); border: var(--line); padding: 0 14px; box-shadow: 8px 8px 0 var(--ink); margin: 6px 0 8px;}
-        .hp-lead {
+.hp-h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(38px, 5.4vw, 82px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.hp-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 4px;
+}
+
+.hp-line > span {
+  display: inline-block;
+  transform: translateY(110%);
+  animation: hp-rise 0.8s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+  animation-delay: var(--d, 0ms);
+}
+
+.hp-mark {
+  display: inline-block;
+  background: var(--paper);
+  border: var(--line);
+  padding: 0 14px;
+  box-shadow: 8px 8px 0 var(--ink);
+  margin: 0;
+}
+
+.hp-lead {
   max-width: 52ch;
-  margin: 22px 0 0;
+  margin: 18px 0 8px;
   font-size: 18px;
   line-height: 1.2;
   font-weight: 900;
@@ -1047,5 +1144,6 @@ export default function HomePage({ onGetStarted }: HomePageProps) {
 
       `}</style>
     </div>
+  </>
   );
 }

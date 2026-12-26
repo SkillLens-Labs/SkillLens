@@ -21,6 +21,73 @@ from backend.app.domain.xai import (  # noqa: F401 re-exported
 )
 
 
+def build_calibrated_overall(dimension_of, value_of, scoring, default_weights):
+    """
+    Build the coalition-value function for the requirement game.
+
+    When a ScoringResult is supplied, the game is calibrated to the
+    scorer's actual output: dimension scores and availability come from
+    scoring.dimension_scores, dimensions without requirement players
+    (e.g. domain) are held fixed, and requirement-driven dimensions are
+    scaled so the full coalition reproduces the real overall score
+    exactly. The efficiency axiom then holds against the number the
+    user sees, not an internal approximation.
+    """
+    dims: dict = {}
+    if scoring is not None:
+        for ds in getattr(scoring, "dimension_scores", None) or []:
+            dims[ds.dimension] = {
+                "score": ds.score / 100.0,
+                "weight": ds.weight,
+                "players": any(d == ds.dimension for d in dimension_of.values()),
+            }
+    if not dims:
+        dims = {
+            d: {"score": None, "weight": default_weights[d], "players": True}
+            for d in set(dimension_of.values())
+        }
+
+    full_means: dict = {}
+    for dimension, info in dims.items():
+        if not info["players"]:
+            continue
+        members = [r for r, d in dimension_of.items() if d == dimension]
+        full_means[dimension] = (
+            sum(value_of[r] for r in members) / len(members) if members else 0.0
+        )
+
+    factors: dict = {}
+    for dimension, info in dims.items():
+        if info["players"] and info["score"] is not None:
+            full = full_means.get(dimension, 0.0)
+            factors[dimension] = (
+                info["score"] / full if abs(full) > 1e-9 else None
+            )
+        else:
+            factors[dimension] = None
+
+    def overall(player_values):
+        weighted_sum = 0.0
+        total_weight = 0.0
+        for dimension, info in dims.items():
+            factor = factors.get(dimension)
+            if info["players"]:
+                members = [r for r, d in dimension_of.items() if d == dimension]
+                values = [player_values.get(r, 0.0) for r in members]
+                dimension_score = sum(values) / len(members) if members else 0.0
+                if factor is not None:
+                    dimension_score *= factor
+            else:
+                dimension_score = info["score"] or 0.0
+            weighted_sum += dimension_score * info["weight"]
+            total_weight += info["weight"]
+        if not total_weight:
+            return 0.0
+        return (weighted_sum / total_weight) * 100.0
+
+    return overall
+
+
 class ShapleyAttributionAnalyzer:
     """
     Exact Shapley-value attribution of the overall score to job requirements.
@@ -39,7 +106,7 @@ class ShapleyAttributionAnalyzer:
     the sampled method.
     """
 
-    ENGINE_VERSION = "shapley-attribution-v1"
+    ENGINE_VERSION = "shapley-attribution-v2"
 
     _WEIGHTS = {
         "required_skills": 0.50,
@@ -64,38 +131,18 @@ class ShapleyAttributionAnalyzer:
         requirements: list[JobRequirement],
         matching: MatchingResult,
         overall_score: float,
+        scoring: object | None = None,
     ) -> ShapleyAttribution | None:
         players = self._build_players(requirements=requirements, matching=matching)
         if not players:
             return None
 
         dimension_of, value_of = players
-        available = sorted({dimension_of[req_id] for req_id in value_of})
-
-        def overall(player_values: dict[str, float]) -> float:
-            """Weighted-dimension aggregate, mirroring ScoringAnalyzer."""
-            weighted_sum = 0.0
-            total_weight = 0.0
-            for dimension in available:
-                members = [
-                    req_id
-                    for req_id, dim in dimension_of.items()
-                    if dim == dimension
-                ]
-                coalition_values = [
-                    player_values.get(req_id, 0.0) for req_id in members
-                ]
-                # Membership in the game, not coalition size, decides
-                # availability: the JD defines which dimensions exist.
-                dimension_score = (
-                    sum(coalition_values) / len(members) if members else 0.0
-                )
-                weight = self._WEIGHTS[dimension]
-                weighted_sum += dimension_score * weight
-                total_weight += weight
-            if not total_weight:
-                return 0.0
-            return (weighted_sum / total_weight) * 100.0
+        if not value_of:
+            return None
+        overall = build_calibrated_overall(
+            dimension_of, value_of, scoring, self._WEIGHTS
+        )
 
         full = dict(value_of)
         empty: dict[str, float] = {}
@@ -188,10 +235,10 @@ class ShapleyAttributionAnalyzer:
             elif requirement.category == JobRequirementCategory.EDUCATION:
                 dimension = "education"
             else:
-                # Certifications participate in preferred_skills; the
-                # domain dimension is driven by job skills, not
-                # requirement alignments, so it has no players here.
-                dimension = "preferred_skills"
+                # Certifications are not part of any scored dimension
+                # (ScoringAnalyzer covers skill/experience/education),
+                # so they are not players in the game.
+                continue
 
             dimension_of[requirement.requirement_id] = dimension
             value_of[requirement.requirement_id] = self._STATUS_VALUES.get(

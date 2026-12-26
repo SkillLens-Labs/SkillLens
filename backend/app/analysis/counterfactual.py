@@ -7,7 +7,10 @@ from backend.app.domain.matching import (
     MatchingResult,
     RequirementMatchStatus,
 )
-from backend.app.analysis.shapley import ShapleyAttributionAnalyzer
+from backend.app.analysis.shapley import (
+    ShapleyAttributionAnalyzer,
+    build_calibrated_overall,
+)
 
 
 from backend.app.domain.xai import (  # noqa: F401 re-exported
@@ -28,7 +31,7 @@ class CounterfactualAnalyzer:
     change.
     """
 
-    ENGINE_VERSION = "counterfactual-scoring-v1"
+    ENGINE_VERSION = "counterfactual-scoring-v2"
 
     _STATUS_VALUES = ShapleyAttributionAnalyzer._STATUS_VALUES
 
@@ -37,6 +40,7 @@ class CounterfactualAnalyzer:
         *,
         requirements: list[JobRequirement],
         matching: MatchingResult,
+        scoring: object | None = None,
         limit: int = 12,
     ) -> CounterfactualResult | None:
         dimension_of, value_of = ShapleyAttributionAnalyzer()._build_players(
@@ -45,26 +49,10 @@ class CounterfactualAnalyzer:
         if not value_of:
             return None
 
-        available = sorted(set(dimension_of.values()))
-        weights = ShapleyAttributionAnalyzer._WEIGHTS
-
-        def overall(player_values: dict[str, float]) -> float:
-            weighted_sum = 0.0
-            total_weight = 0.0
-            for dimension in available:
-                members = [
-                    req_id
-                    for req_id, dim in dimension_of.items()
-                    if dim == dimension
-                ]
-                values = [player_values.get(req_id, 0.0) for req_id in members]
-                dimension_score = sum(values) / len(members) if members else 0.0
-                weight = weights[dimension]
-                weighted_sum += dimension_score * weight
-                total_weight += weight
-            if not total_weight:
-                return 0.0
-            return (weighted_sum / total_weight) * 100.0
+        overall = build_calibrated_overall(
+            dimension_of, value_of, scoring,
+            ShapleyAttributionAnalyzer._WEIGHTS,
+        )
 
         baseline = overall(value_of)
         alignment_by_id = {

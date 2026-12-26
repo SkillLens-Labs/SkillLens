@@ -36,7 +36,7 @@ const LVL: Record<string, number> = { low: 0, small: 0, medium: 1, moderate: 1, 
 
 /** Elements that fade and rise as they scroll into view. */
 const REVEAL =
-  ".sx-kpis button,.sx-split>.sx-block,.sx-trio>.sx-panel,.sx-cols>.sx-col,.sx-page .sx-panel,.sx-learn article,.sx-reqs article,.sx-plan li,.sx-dir,.sx-prompt";
+  ".sx-kpis button,.sx-split>.sx-block,.sx-trio>.sx-panel,.sx-cols>.sx-col,.sx-page .sx-panel,.sx-learn article,.sx-reqs article,.sx-plan li,.sx-dir,.sx-prompt,.sx-view>.sx-panel";
 
 const pretty = (v?: string | null) =>
   v ? v.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "n/a";
@@ -495,9 +495,11 @@ export default function SkillLensDashboard({
                   <h3>Why this score</h3>
                   <p className="sx-none">
                     Shapley attribution: each requirement&apos;s exact marginal
-                    contribution to the overall score, in points.
+                    contribution to the overall score, in points. Green bars
+                    added points, red bars cost them — the columns sum to your
+                    score above.
                   </p>
-                  <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
+                  <ul className="sx-shap">
                     {((d.xai as R).shapley_attribution as R).attributions
                       .filter((a: R) => Math.abs(Number(a.shapley_points)) >= 0.05)
                       .sort((a: R, b: R) => Math.abs(Number(b.shapley_points)) - Math.abs(Number(a.shapley_points)))
@@ -505,12 +507,12 @@ export default function SkillLensDashboard({
                       .map((a: R) => {
                         const pts = Number(a.shapley_points);
                         return (
-                          <li key={a.requirement_id} style={{ display: "grid", gridTemplateColumns: "minmax(120px, 320px) 1fr 64px", gap: 10, alignItems: "center", fontWeight: 600, fontSize: 13 }}>
+                          <li key={a.requirement_id} className="sx-shap__row">
                             <span style={{ overflowWrap: "anywhere" }}>{a.text ?? a.requirement_id}</span>
-                            <i style={{ display: "block", height: 16, border: "2px solid #000", borderRadius: 4, background: "#fff", overflow: "hidden" }}>
-                              <b style={{ display: "block", height: "100%", width: `${Math.min(100, Math.abs(pts) * 2)}%`, background: pts >= 0 ? "var(--mint)" : "var(--red)", borderRight: "2px solid #000" }} />
+                            <i>
+                              <b className={pts >= 0 ? "pos" : "neg"} style={{ width: `${Math.min(100, Math.abs(pts) * 2)}%` }} />
                             </i>
-                            <em style={{ fontStyle: "normal", textAlign: "right", fontWeight: 700 }}>
+                            <em>
                               {pts >= 0 ? "+" : ""}{pts.toFixed(1)}
                             </em>
                           </li>
@@ -545,7 +547,7 @@ export default function SkillLensDashboard({
                   <h3>Who we read</h3>
                   <dl className="sx-facts">
                     <div><dt>Level</dt><dd>{pretty(resume?.seniority)}</dd></div>
-                    <div><dt>Experience</dt><dd>{resume?.total_experience != null ? `${resume.total_experience} yrs` : "n/a"}</dd></div>
+                    <div><dt>Experience</dt><dd>{resume?.total_experience != null ? `${resume.total_experience} yrs` : resume?.experience?.length ? `${resume.experience.length} roles` : "n/a"}</dd></div>
                     <div><dt>Skills parsed</dt><dd>{resume?.skills?.length ?? 0}</dd></div>
                     <div><dt>Requirements met</dt><dd>{aligns.length ? `${reqCount.good} of ${aligns.length}` : "n/a"}</dd></div>
                   </dl>
@@ -564,6 +566,8 @@ export default function SkillLensDashboard({
             >
               {total > 0 ? (
                 <>
+                  <p className="sx-hint">Tip: select any skill badge — the drawer shows the requirement behind it, the evidence from your resume, and the exact word pairs the model compared.</p>
+
                   <div className="sx-cols">
                     {groups.map((g) => (
                       <div key={g.key} className={`sx-col ${g.tone}`}>
@@ -605,7 +609,7 @@ export default function SkillLensDashboard({
                               <div className="wide">
                                 <dt>What the model matched on</dt>
                                 <dd>
-                                  <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                                  <ul className="sx-attr">
                                     {attr.pairs
                                       .filter((x: R) => Math.abs(Number(x.share)) >= 0.05)
                                       .sort((a: R, b: R) => Math.abs(Number(b.share)) - Math.abs(Number(a.share)))
@@ -703,17 +707,17 @@ export default function SkillLensDashboard({
 {(d.xai as R | undefined)?.counterfactuals && (
                     <div className="sx-panel">
                       <h3>What would move your score</h3>
-                      <p className="sx-none">Counterfactual re-scoring: the projected score if each requirement were fully proven.</p>
-                      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+                      <p className="sx-none">Counterfactual re-scoring: the exact projected score if each requirement were fully proven — the delta is what that extra proof is worth.</p>
+                      <ul className="sx-cf">
                         {(((d.xai as R).counterfactuals as R).scenarios as R[])
                           .filter((s: R) => s.scenario === "add" && Number(s.score_delta) > 0)
                           .slice(0, 6)
                           .map((s: R) => (
-                            <li key={s.requirement_id} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "baseline", fontWeight: 600, fontSize: 13 }}>
-                              <b style={{ fontFamily: "var(--d)", fontWeight: 400, fontSize: 15 }}>{s.text ?? s.requirement_id}</b>
+                            <li key={s.requirement_id} className="sx-cf__row">
+                              <b>{s.text ?? s.requirement_id}</b>
                               <span>
                                 {Number(s.current_score).toFixed(1)} → {Number(s.counterfactual_score).toFixed(1)}
-                                <em style={{ fontStyle: "normal", color: "#1f2bd1", fontWeight: 700 }}> (+{Number(s.score_delta).toFixed(1)})</em>
+                                <em className="up"> (+{Number(s.score_delta).toFixed(1)})</em>
                               </span>
                             </li>
                           ))}
@@ -750,8 +754,10 @@ export default function SkillLensDashboard({
                 <div className="sx-learn">
                   {learning.map((l, i) => {
                     const r = l as Recommendation & R;
-                    const href = link(r.url ?? r.resource_url ?? r.external_url ?? r.link);
-                    const provider = r.provider ?? r.platform ?? r.issuer ?? r.organization;
+                    const resources = (r.resources ?? []) as R[];
+                    const primary = resources[0];
+                    const href = link(primary?.url);
+                    const provider = primary?.provider;
                     return (
                       <article key={l.recommendation_id ?? i}>
                         <span>{pretty(l.type)}</span>
@@ -763,6 +769,11 @@ export default function SkillLensDashboard({
                         </p>
                         {l.rationale && <p>{l.rationale}</p>}
                         {href && <a href={href} target="_blank" rel="noreferrer">Open resource</a>}
+                        {resources.length > 1 && (
+                          <p className="sx-learn__alt">
+                            Alternatives: {resources.slice(1, 3).map((res: R) => `${res.title} (${res.provider})`).join("; ")}
+                          </p>
+                        )}
                       </article>
                     );
                   })}
@@ -1280,6 +1291,26 @@ html{scroll-behavior:smooth}
 .sx-prompt>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:3px solid #333;font:700 13px ui-monospace,Consolas,monospace;color:var(--sun)}
 .sx-prompt pre{margin:0;max-height:520px;overflow:auto;padding:24px;font:13px/1.8 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .sx-foot{display:inline-block;padding:6px 12px;background:var(--paper);border:2px solid var(--ink);border-radius:6px;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+
+/* ---------- XAI explanation panels ---------- */
+.sx-shap{list-style:none;display:grid;gap:10px}
+.sx-shap__row{display:grid;grid-template-columns:minmax(120px,320px) 1fr 64px;gap:10px;align-items:center;font-weight:600;font-size:13px}
+.sx-shap__row span{overflow-wrap:anywhere}
+.sx-shap__row i{display:block;height:16px;border:2px solid var(--ink);border-radius:4px;background:#fff;overflow:hidden;transition:transform .2s cubic-bezier(.3,1.7,.5,1)}
+.sx-shap__row:hover i{transform:scaleY(1.25)}
+.sx-shap__row b{display:block;height:100%;border-right:2px solid var(--ink)}
+.sx-shap__row b.pos{background:var(--mint)}
+.sx-shap__row b.neg{background:var(--red)}
+.sx-shap__row em{font-style:normal;text-align:right;font-weight:700}
+.sx-cf{list-style:none;display:grid;gap:8px}
+.sx-cf__row{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;font-weight:600;font-size:13px}
+.sx-cf__row b{font-family:var(--d);font-weight:400;font-size:15px;overflow-wrap:anywhere}
+.sx-cf__row em{font-style:normal;font-weight:700;color:#1f2bd1}
+.sx-attr{margin:4px 0 0;padding-left:18px}
+.sx-attr li{font-weight:500}
+.sx-attr li::marker{color:var(--mute)}
+.sx-learn__alt{margin:0;font-size:12.5px;font-weight:600}
+.sx-hint{display:inline-block;width:max-content;max-width:100%;padding:6px 14px;border:2px solid var(--ink);border-radius:999px;background:var(--blue);font-weight:700;font-size:13px;overflow-wrap:anywhere;transform:rotate(-.6deg);box-shadow:3px 3px 0 var(--ink)}
 
 /* ---------- responsive ---------- */
 @media(max-width:1100px){.sx-shape{display:none}}
